@@ -1,0 +1,251 @@
+import type { CharGrid, RGB } from '../grid/CharGrid';
+import type { GlyphAtlas } from './GlyphAtlas';
+import { Program, RenderTarget, createTexture } from './gl';
+import { BLUR_FS, COMPOSITE_FS, DOWNSAMPLE_FS, FULLSCREEN_VS, GLYPH_FS } from './shaders';
+
+export interface RenderSettings {
+  /** Background color behind every cell. */
+  background: RGB;
+  /** Glow strength. 0 turns the glow passes off. */
+  glow: number;
+  /** 0 = wide, soft haze; 1 = tight halo hugging each glyph. */
+  glowTightness: number;
+  /** Corner darkening, 0..1. */
+  vignette: number;
+  /** How much far cells (depth 1) dim, 0..1. */
+  fog: number;
+}
+
+export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
+  background: { r: 0.012, g: 0.014, b: 0.022 },
+  glow: 1.6,
+  glowTightness: 0.5,
+  vignette: 0.35,
+  fog: 0,
+};
+
+/** Glow is blurred at 1/2, 1/4 and 1/8 size, then added back. */
+const GLOW_LEVELS = 3;
+
+interface GlowLevel {
+  a: RenderTarget;
+  b: RenderTarget;
+}
+
+/**
+ * Turns a {@link CharGrid} into pixels with WebGL2.
+ *
+ * 1. Glyph pass: one full-screen draw reads the grid from two small data
+ *    textures and stamps each cell's glyph from the atlas.
+ * 2. Glow: the result is downsampled and blurred at three sizes.
+ * 3. Composite: background, glyphs, glow and a vignette go to the screen.
+ *
+ * Cost doesn't depend on how many cells are filled, so a full screen of
+ * characters is as cheap as an empty one.
+ */
+export class Renderer {
+  readonly gl: WebGL2RenderingContext;
+  readonly settings: RenderSettings;
+
+  private readonly glyphProgram: Program;
+  private readonly downProgram: Program;
+  private readonly blurProgram: Program;
+  private readonly compositeProgram: Program;
+  private readonly vao: WebGLVertexArrayObject;
+
+  private atlasTexture: WebGLTexture | null = null;
+  private atlasVersion = -1;
+  private atlasRef: GlyphAtlas | null = null;
+  private cellTexture: WebGLTexture | null = null;
+  private colorTexture: WebGLTexture | null = null;
+  private dataSize = { cols: -1, rows: -1 };
+
+  private scene: RenderTarget | null = null;
+  private glowLevels: GlowLevel[] = [];
+  private width = 0;
+  private height = 0;
+
+  constructor(
+    readonly canvas: HTMLCanvasElement | OffscreenCanvas,
+    settings: Partial<RenderSettings> = {},
+  ) {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'high-performance',
+    }) as WebGL2RenderingContext | null;
+    if (!gl) throw new Error('WebGL2 is not available in this browser');
+    this.gl = gl;
+    this.settings = { ...DEFAULT_RENDER_SETTINGS, ...settings };
+
+    this.glyphProgram = new Program(gl, FULLSCREEN_VS, GLYPH_FS);
+    this.downProgram = new Program(gl, FULLSCREEN_VS, DOWNSAMPLE_FS);
+    this.blurProgram = new Program(gl, FULLSCREEN_VS, BLUR_FS);
+    this.compositeProgram = new Program(gl, FULLSCREEN_VS, COMPOSITE_FS);
+    this.vao = gl.createVertexArray()!;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  }
+
+  /** Size of the drawing buffer in device pixels. */
+  get size(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
+  }
+
+  /** Sets the drawing buffer size in device pixels. */
+  resize(width: number, height: number): void {
+    width = Math.max(1, Math.floor(width));
+    height = Math.max(1, Math.floor(height));
+    if (width === this.width && height === this.height) return;
+    this.width = width;
+    this.height = height;
+    this.canvas.width = width;
+    this.canvas.height = height;
+
+    this.scene?.dispose();
+    this.glowLevels.forEach((l) => (l.a.dispose(), l.b.dispose()));
+    this.scene = new RenderTarget(this.gl, width, height);
+    this.glowLevels = [];
+    for (let i = 1; i <= GLOW_LEVELS; i++) {
+      const w = Math.max(1, Math.round(width / 2 ** i));
+      const h = Math.max(1, Math.round(height / 2 ** i));
+      this.glowLevels.push({ a: new RenderTarget(this.gl, w, h), b: new RenderTarget(this.gl, w, h) });
+    }
+  }
+
+  /**
+   * Where the grid's top-left corner lands, in device pixels. The grid is
+   * centered, so any leftover pixels are split evenly on each side.
+   */
+  gridOffset(grid: CharGrid, atlas: GlyphAtlas): { x: number; y: number } {
+    return {
+      x: Math.floor((this.width - grid.cols * atlas.cellWidth) / 2),
+      y: Math.floor((this.height - grid.rows * atlas.cellHeight) / 2),
+    };
+  }
+
+  /** Draws one frame. */
+  render(grid: CharGrid, atlas: GlyphAtlas): void {
+    if (!this.scene) throw new Error('Call resize() before render()');
+    const gl = this.gl;
+    const s = this.settings;
+
+    atlas.update(grid.charset);
+    this.uploadAtlas(atlas);
+    this.uploadGrid(grid);
+    gl.bindVertexArray(this.vao);
+
+    // 1. Glyphs
+    this.scene.bind();
+    const offset = this.gridOffset(grid, atlas);
+    this.glyphProgram
+      .use()
+      .int('uAtlas', 0)
+      .int('uCells', 1)
+      .int('uColors', 2)
+      .vec2('uResolution', this.width, this.height)
+      .vec2('uOffset', offset.x, offset.y)
+      .vec2('uCellSize', atlas.cellWidth, atlas.cellHeight)
+      .vec2('uAtlasSize', atlas.width, atlas.height)
+      .float('uFog', s.fog);
+    gl.uniform2i(this.glyphProgram.loc('uGridSize'), grid.cols, grid.rows);
+    gl.uniform1i(this.glyphProgram.loc('uAtlasColumns'), atlas.columns);
+    this.bindTexture(0, this.atlasTexture);
+    this.bindTexture(1, this.cellTexture);
+    this.bindTexture(2, this.colorTexture);
+    this.draw();
+
+    // 2. Glow
+    const glowOn = s.glow > 0;
+    if (glowOn) {
+      let source: RenderTarget = this.scene;
+      for (const level of this.glowLevels) {
+        level.a.bind();
+        this.downProgram.use().int('uSource', 0).vec2('uTexel', 1 / source.width, 1 / source.height);
+        this.bindTexture(0, source.texture);
+        this.draw();
+
+        level.b.bind();
+        this.blurProgram.use().int('uSource', 0).vec2('uDirection', 1 / level.a.width, 0);
+        this.bindTexture(0, level.a.texture);
+        this.draw();
+
+        level.a.bind();
+        this.blurProgram.vec2('uDirection', 0, 1 / level.a.height);
+        this.bindTexture(0, level.b.texture);
+        this.draw();
+
+        source = level.a;
+      }
+    }
+
+    // 3. Composite
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.width, this.height);
+    this.compositeProgram
+      .use()
+      .int('uScene', 0)
+      .int('uGlow0', 1)
+      .int('uGlow1', 2)
+      .int('uGlow2', 3)
+      .vec3('uBackground', s.background.r, s.background.g, s.background.b)
+      .float('uGlow', glowOn ? s.glow : 0)
+      .float('uGlowTight', s.glowTightness)
+      .float('uVignette', s.vignette)
+      .vec2('uResolution', this.width, this.height);
+    this.bindTexture(0, this.scene.texture);
+    this.glowLevels.forEach((l, i) => this.bindTexture(1 + i, l.a.texture));
+    this.draw();
+    gl.bindVertexArray(null);
+  }
+
+  /** Frees every GPU resource. */
+  dispose(): void {
+    const gl = this.gl;
+    this.scene?.dispose();
+    this.glowLevels.forEach((l) => (l.a.dispose(), l.b.dispose()));
+    [this.atlasTexture, this.cellTexture, this.colorTexture].forEach((t) => t && gl.deleteTexture(t));
+    [this.glyphProgram, this.downProgram, this.blurProgram, this.compositeProgram].forEach((p) => p.dispose());
+    gl.deleteVertexArray(this.vao);
+  }
+
+  private draw(): void {
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+
+  private bindTexture(unit: number, texture: WebGLTexture | null): void {
+    this.gl.activeTexture(this.gl.TEXTURE0 + unit);
+    this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
+  }
+
+  private uploadAtlas(atlas: GlyphAtlas): void {
+    if (this.atlasRef === atlas && this.atlasVersion === atlas.version && this.atlasTexture) return;
+    const gl = this.gl;
+    if (!this.atlasTexture) this.atlasTexture = createTexture(gl, 1, 1, gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas as TexImageSource);
+    this.atlasRef = atlas;
+    this.atlasVersion = atlas.version;
+  }
+
+  private uploadGrid(grid: CharGrid): void {
+    const gl = this.gl;
+    const { cols, rows } = grid;
+    if (cols === 0 || rows === 0) return;
+    if (cols !== this.dataSize.cols || rows !== this.dataSize.rows) {
+      if (this.cellTexture) gl.deleteTexture(this.cellTexture);
+      if (this.colorTexture) gl.deleteTexture(this.colorTexture);
+      this.cellTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.cells);
+      this.colorTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.colors);
+      this.dataSize = { cols, rows };
+      return;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.cellTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.cells);
+    gl.bindTexture(gl.TEXTURE_2D, this.colorTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.colors);
+  }
+}
