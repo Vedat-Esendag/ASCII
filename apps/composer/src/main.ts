@@ -7,6 +7,8 @@ import {
   type DrawScene,
 } from '@ascii-scene-studio/engine';
 import { FrameSource } from './sources';
+import { THEMES, applyTheme } from './themes';
+import { CHARSETS, hexToGround, remapByBrightness } from './charsets';
 import {
   buildScene,
   getElementDef,
@@ -143,11 +145,51 @@ function songLevel(): number {
   return smoothLevel;
 }
 
+/** The character ramp in use, or null for the scene's own characters. */
+let ramp: string | null = null;
+
+/** Draws the scene, then applies the chosen character set. Used for the preview and every export. */
+const drawFrame: DrawScene = (grid, tick) => {
+  draw(grid, tick);
+  if (ramp) remapByBrightness(grid, ramp);
+};
+
 stage.onDraw((grid, tick) => {
   const level = songLevel();
   // Glow swells with the song, and returns to the set value when it's quiet.
   stage.settings.glow = glowBase * (1 + 0.8 * level);
-  draw(grid, { ...tick, level });
+  drawFrame(grid, { ...tick, level });
+});
+
+// ---- Characters and background -------------------------------------------
+
+const charsetSel = $<HTMLSelectElement>('#charset');
+const customRow = $<HTMLElement>('#custom-row');
+const customInput = $<HTMLInputElement>('#charset-custom');
+const groundInput = $<HTMLInputElement>('#ground');
+const groundReset = $<HTMLButtonElement>('#ground-reset');
+let themeGround: { r: number; g: number; b: number } = stage.settings.background;
+
+for (const name of Object.keys(CHARSETS)) charsetSel.add(new Option(name, name));
+charsetSel.value = 'Scene default';
+
+function updateRamp(): void {
+  const choice = charsetSel.value;
+  customRow.hidden = choice !== 'Custom';
+  if (choice === 'Custom') ramp = customInput.value.length > 1 ? customInput.value : null;
+  else ramp = CHARSETS[choice] ?? null;
+}
+
+charsetSel.addEventListener('change', updateRamp);
+customInput.addEventListener('input', () => {
+  if (charsetSel.value === 'Custom') updateRamp();
+});
+groundInput.addEventListener('input', () => {
+  stage.settings.background = hexToGround(groundInput.value);
+});
+groundReset.addEventListener('click', () => {
+  stage.settings.background = themeGround;
+  groundInput.value = '#000000';
 });
 
 // ---- Stage --------------------------------------------------------------
@@ -171,6 +213,17 @@ const addSel = $<HTMLSelectElement>('#add-element');
 
 for (const name of Object.keys(PRESETS)) presetSel.add(new Option(name, name));
 presetSel.value = startPreset;
+
+// The theme is data (apps/composer/src/themes.ts). It changes the page and the ground the scene sits on.
+const themeSel = $<HTMLSelectElement>('#theme');
+for (const name of Object.keys(THEMES)) themeSel.add(new Option(name, name));
+themeSel.addEventListener('change', () => {
+  applyTheme(THEMES[themeSel.value]!, stage.settings);
+  themeGround = stage.settings.background;
+});
+applyTheme(THEMES.Phosphor!, stage.settings);
+themeGround = stage.settings.background;
+themeSel.value = 'Phosphor';
 for (const def of listElementDefs()) addSel.add(new Option(def.name, def.id));
 
 presetSel.addEventListener('change', () => {
@@ -619,7 +672,7 @@ $<HTMLButtonElement>('#export-png').addEventListener('click', () =>
   runExport('PNG', async (set) => {
     set('Rendering PNG...');
     const r = new OfflineRenderer(1080, 1920);
-    r.render((g, t) => draw(g, t), { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
+    r.render((g, t) => drawFrame(g, t), { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
     download(await r.png(), 'ascii-scene.png');
     r.dispose();
     set('PNG saved.');
@@ -631,7 +684,7 @@ const mp4Length = $<HTMLSelectElement>('#mp4-length');
 $<HTMLButtonElement>('#export-mp4').addEventListener('click', () =>
   runExport('MP4', async (set) => {
     const blob = await exportMp4({
-      draw: (g, t) => draw(g, t),
+      draw: (g, t) => drawFrame(g, t),
       beforeFrame: exportBeforeFrame(),
       duration: Number(mp4Length.value),
       onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
@@ -644,7 +697,7 @@ $<HTMLButtonElement>('#export-mp4').addEventListener('click', () =>
 $<HTMLButtonElement>('#export-gif').addEventListener('click', () =>
   runExport('GIF', async (set) => {
     const blob = await exportGif({
-      draw: (g, t) => draw(g, t),
+      draw: (g, t) => drawFrame(g, t),
       beforeFrame: exportBeforeFrame(),
       onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
     });

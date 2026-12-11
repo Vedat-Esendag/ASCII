@@ -7,9 +7,11 @@
   --dim: #6f8f7c;
   --accent: #7cffb2;
   --amber: #ffb454;
-  --line: rgb(124 255 178 / 18%);
+  --font: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --accent-rgb: 124 255 178;
+  --line: rgb(var(--accent-rgb) / 18%);
   --panel: rgb(4 10 7 / 80%);
-  font-family: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font);
 }
 
 :focus-visible {
@@ -46,7 +48,7 @@ body {
   font-size: 12px;
   line-height: 1.5;
   background: var(--panel);
-  border: 1px solid rgb(124 255 178 / 16%);
+  border: 1px solid rgb(var(--accent-rgb) / 16%);
   border-radius: 8px;
   backdrop-filter: blur(8px);
   transition: opacity 0.2s;
@@ -120,8 +122,8 @@ kbd {
 .export button {
   font: inherit;
   color: var(--fg);
-  background: rgb(124 255 178 / 10%);
-  border: 1px solid rgb(124 255 178 / 25%);
+  background: rgb(var(--accent-rgb) / 10%);
+  border: 1px solid rgb(var(--accent-rgb) / 25%);
   border-radius: 4px;
   padding: 3px 8px;
   cursor: pointer;
@@ -153,7 +155,7 @@ kbd {
   padding: 12px 14px;
   font-size: 12px;
   background: var(--panel);
-  border: 1px solid rgb(124 255 178 / 16%);
+  border: 1px solid rgb(var(--accent-rgb) / 16%);
   border-radius: 8px;
   backdrop-filter: blur(8px);
 }
@@ -171,8 +173,8 @@ kbd {
 #editor button {
   font: inherit;
   color: var(--fg);
-  background: rgb(124 255 178 / 8%);
-  border: 1px solid rgb(124 255 178 / 22%);
+  background: rgb(var(--accent-rgb) / 8%);
+  border: 1px solid rgb(var(--accent-rgb) / 22%);
   border-radius: 4px;
   padding: 3px 6px;
 }
@@ -208,7 +210,7 @@ kbd {
 }
 
 #layers li.selected {
-  background: rgb(124 255 178 / 12%);
+  background: rgb(var(--accent-rgb) / 12%);
 }
 
 #layers .name {
@@ -265,7 +267,7 @@ kbd {
 }
 
 #suggestions .suggestion {
-  border-top: 1px solid rgb(124 255 178 / 12%);
+  border-top: 1px solid rgb(var(--accent-rgb) / 12%);
   padding-top: 6px;
   margin-top: 6px;
 }
@@ -279,8 +281,8 @@ kbd {
 #suggestions button {
   font: inherit;
   color: var(--fg);
-  background: rgb(124 255 178 / 8%);
-  border: 1px solid rgb(124 255 178 / 22%);
+  background: rgb(var(--accent-rgb) / 8%);
+  border: 1px solid rgb(var(--accent-rgb) / 22%);
   border-radius: 4px;
   padding: 3px 6px;
   margin: 4px 4px 0 0;
