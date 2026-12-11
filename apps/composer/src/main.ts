@@ -1,5 +1,6 @@
 import { RAMPS, Stage } from '@ascii-scene-studio/engine';
-import { winterNight } from '@ascii-scene-studio/elements';
+import { buildScene, parseScene } from '@ascii-scene-studio/elements';
+import winterNightJson from '../../../scenes/winter-night.json';
 
 /**
  * Shows the "winter night" preset scene from the elements package.
@@ -24,8 +25,8 @@ const stage = new Stage(canvas, {
   render: { glow: 1.6, glowTightness: 0.5, vignette: 0.35 },
 });
 
-// Phase 2: the first preset, "winter night".
-stage.onDraw(winterNight());
+// The first preset scene, loaded from its JSON file.
+stage.onDraw(buildScene(parseScene(winterNightJson)));
 
 const renderHud = (): void => {
   if (el.fps) el.fps.textContent = stage.fpsMeter.value.toFixed(0);

@@ -1,0 +1,11 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Winter night",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 180, "depth": 0.92 } },
+    { "element": "aurora", "settings": { "depth": 0.8 } },
+    { "element": "moon", "settings": { "depth": 0.7 } },
+    { "element": "snow", "settings": { "amount": 160, "depth": 0.05 } }
+  ]
+}
