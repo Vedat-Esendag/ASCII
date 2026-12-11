@@ -1,15 +1,252 @@
-import { RAMPS, Stage, exportGif, exportMp4, OfflineRenderer, type DrawScene } from '@ascii-scene-studio/engine';
-import { buildScene, parseScene } from '@ascii-scene-studio/elements';
+import {
+  RAMPS,
+  Stage,
+  exportGif,
+  exportMp4,
+  OfflineRenderer,
+  type DrawScene,
+} from '@ascii-scene-studio/engine';
+import {
+  buildScene,
+  getElementDef,
+  listElementDefs,
+  parseScene,
+  resolveSettings,
+  type LayerFile,
+  type SceneFile,
+  type SettingSpec,
+} from '@ascii-scene-studio/elements';
 import winterNightJson from '../../../scenes/winter-night.json';
+import starryNightJson from '../../../scenes/starry-night.json';
 
-/**
- * Shows the "winter night" preset scene from the elements package.
- */
+const PRESETS: Record<string, unknown> = {
+  'Winter night': winterNightJson,
+  'Starry night': starryNightJson,
+};
 
-const canvas = document.querySelector<HTMLCanvasElement>('#stage');
-const hud = document.querySelector<HTMLElement>('#hud');
-const errorBox = document.querySelector<HTMLElement>('#error');
-if (!canvas || !hud || !errorBox) throw new Error('Page is missing #stage, #hud or #error');
+const $ = <T extends HTMLElement>(sel: string): T => {
+  const el = document.querySelector<T>(sel);
+  if (!el) throw new Error(`Page is missing ${sel}`);
+  return el;
+};
+
+const canvas = $<HTMLCanvasElement>('#stage');
+const hud = $<HTMLElement>('#hud');
+const errorBox = $<HTMLElement>('#error');
+const status = $<HTMLElement>('#export-status');
+
+const stage = new Stage(canvas, {
+  cellSize: 16,
+  fps: 60,
+  preloadChars: RAMPS.standard + RAMPS.detailed + '@%•·',
+  render: { glow: 1.6, glowTightness: 0.5, vignette: 0.35 },
+});
+
+// Share links: the scene is JSON, encoded as URL-safe base64 in the hash.
+const toB64 = (text: string): string =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(text)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+const fromB64 = (b64: string): string => {
+  const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+};
+
+function sceneFromHash(): SceneFile | null {
+  const match = /scene=([^&]+)/.exec(location.hash);
+  if (!match?.[1]) return null;
+  try {
+    return parseScene(JSON.parse(fromB64(match[1])));
+  } catch (error) {
+    status.textContent = `Could not read the share link: ${(error as Error).message}`;
+    return null;
+  }
+}
+
+// The scene is the only state. Everything else is rebuilt from it.
+let scene: SceneFile = sceneFromHash() ?? parseScene(winterNightJson);
+let draw: DrawScene = buildScene(scene);
+let selected = 0;
+
+stage.onDraw((grid, tick) => draw(grid, tick));
+
+function commit(change: (s: SceneFile) => void, rerender = true): void {
+  change(scene);
+  scene = parseScene(JSON.parse(JSON.stringify(scene))); // re-check and fill in defaults
+  draw = buildScene(scene);
+  history.replaceState(null, '', `#scene=${toB64(JSON.stringify(scene))}`);
+  if (rerender) renderEditor();
+}
+
+// ---- Editor -------------------------------------------------------------
+
+const presetSel = $<HTMLSelectElement>('#preset');
+const layersEl = $<HTMLOListElement>('#layers');
+const settingsEl = $<HTMLElement>('#settings');
+const addSel = $<HTMLSelectElement>('#add-element');
+
+for (const name of Object.keys(PRESETS)) presetSel.add(new Option(name, name));
+for (const def of listElementDefs()) addSel.add(new Option(def.name, def.id));
+
+presetSel.addEventListener('change', () => {
+  scene = parseScene(PRESETS[presetSel.value]);
+  draw = buildScene(scene);
+  selected = 0;
+  history.replaceState(null, '', `#scene=${toB64(JSON.stringify(scene))}`);
+  renderEditor();
+});
+
+$<HTMLButtonElement>('#add-layer').addEventListener('click', () => {
+  commit((s) => {
+    s.layers.push({ element: addSel.value, settings: {}, opacity: 1, blend: 'normal', visible: true } as LayerFile);
+  });
+  selected = scene.layers.length - 1;
+  renderEditor();
+});
+
+$<HTMLButtonElement>('#share').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    status.textContent = 'Share link copied.';
+  } catch {
+    status.textContent = 'Copy failed. The link is in the address bar.';
+  }
+});
+
+function button(label: string, title: string, onClick: () => void, className = 'icon'): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.title = title;
+  b.className = className;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function renderLayers(): void {
+  layersEl.replaceChildren();
+  scene.layers.forEach((layer, i) => {
+    const li = document.createElement('li');
+    if (i === selected) li.className = 'selected';
+
+    const visible = document.createElement('input');
+    visible.type = 'checkbox';
+    visible.checked = layer.visible;
+    visible.title = 'Show layer';
+    visible.addEventListener('change', () => commit((s) => (s.layers[i]!.visible = visible.checked)));
+
+    const name = button(getElementDef(layer.element).name, 'Edit this layer', () => {
+      selected = i;
+      renderEditor();
+    }, 'name');
+
+    li.append(
+      visible,
+      name,
+      button('↑', 'Move up', () => {
+        if (i === 0) return;
+        commit((s) => [s.layers[i - 1], s.layers[i]] = [s.layers[i]!, s.layers[i - 1]!]);
+        selected = i - 1;
+        renderEditor();
+      }),
+      button('↓', 'Move down', () => {
+        if (i === scene.layers.length - 1) return;
+        commit((s) => [s.layers[i], s.layers[i + 1]] = [s.layers[i + 1]!, s.layers[i]!]);
+        selected = i + 1;
+        renderEditor();
+      }),
+      button('✕', 'Remove layer', () => {
+        commit((s) => s.layers.splice(i, 1));
+        selected = Math.max(0, Math.min(selected, scene.layers.length - 1));
+        renderEditor();
+      }),
+    );
+    layersEl.append(li);
+  });
+}
+
+function field(label: string, control: HTMLElement, readout?: HTMLElement): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+  const l = document.createElement('label');
+  l.textContent = label;
+  wrap.append(l);
+  if (readout) wrap.append(readout);
+  wrap.append(control);
+  return wrap;
+}
+
+function numberControl(
+  spec: Extract<SettingSpec, { kind: 'number' }>,
+  value: number,
+  onInput: (v: number) => void,
+): HTMLElement {
+  const readout = document.createElement('output');
+  readout.textContent = String(value);
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.min = String(spec.min);
+  range.max = String(spec.max);
+  range.step = String(spec.step);
+  range.value = String(value);
+  range.addEventListener('input', () => {
+    readout.textContent = range.value;
+    onInput(Number(range.value));
+  });
+  return field(spec.label, range, readout);
+}
+
+function renderSettings(): void {
+  settingsEl.replaceChildren();
+  const layer = scene.layers[selected];
+  if (!layer) {
+    settingsEl.textContent = 'Add a layer to edit it.';
+    return;
+  }
+  const def = getElementDef(layer.element);
+  const values = resolveSettings(def, layer.settings);
+  const update = (key: string, value: number | string) =>
+    commit((s) => {
+      s.layers[selected]!.settings[key] = value;
+    }, false);
+
+  for (const [key, spec] of Object.entries(def.settings)) {
+    if (spec.kind === 'number') {
+      settingsEl.append(numberControl(spec, values[key] as number, (v) => update(key, v)));
+    } else {
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = values[key] as string;
+      input.addEventListener('input', () => update(key, input.value));
+      settingsEl.append(field(spec.label, input));
+    }
+  }
+
+  // Layer-wide controls.
+  const opacity = scene.layers[selected]!.opacity;
+  settingsEl.append(
+    numberControl({ kind: 'number', label: 'Layer opacity', default: 1, min: 0, max: 1, step: 0.01 }, opacity, (v) =>
+      commit((s) => (s.layers[selected]!.opacity = v), false),
+    ),
+  );
+  const blend = document.createElement('select');
+  blend.add(new Option('Normal', 'normal'));
+  blend.add(new Option('Add (stack light)', 'add'));
+  blend.value = scene.layers[selected]!.blend;
+  blend.addEventListener('change', () => commit((s) => (s.layers[selected]!.blend = blend.value as 'normal' | 'add')));
+  settingsEl.append(field('Blend', blend));
+}
+
+function renderEditor(): void {
+  renderLayers();
+  renderSettings();
+}
+
+renderEditor();
+
+// ---- Stage and HUD ------------------------------------------------------
 
 const el = {
   fps: document.querySelector<HTMLElement>('#hud-fps'),
@@ -17,81 +254,6 @@ const el = {
   glyphs: document.querySelector<HTMLElement>('#hud-glyphs'),
   glow: document.querySelector<HTMLElement>('#hud-glow'),
 };
-
-const stage = new Stage(canvas, {
-  cellSize: 16,
-  fps: 60,
-  preloadChars: RAMPS.standard + RAMPS.detailed + '@%',
-  render: { glow: 1.6, glowTightness: 0.5, vignette: 0.35 },
-});
-
-// The first preset scene, loaded from its JSON file.
-const scene = parseScene(winterNightJson);
-const sceneDraw: DrawScene = buildScene(scene);
-stage.onDraw(sceneDraw);
-
-const status = document.querySelector<HTMLElement>('#export-status');
-const exportButtons = ['#export-png', '#export-gif', '#export-mp4']
-  .map((sel) => document.querySelector<HTMLButtonElement>(sel));
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function runExport(label: string, job: (set: (text: string) => void) => Promise<void>): Promise<void> {
-  // Stop the live preview while exporting, so it doesn't compete for the GPU.
-  exportButtons.forEach((b) => b && (b.disabled = true));
-  stage.stop();
-  try {
-    await job((text) => {
-      if (status) status.textContent = text;
-    });
-  } catch (error) {
-    if (status) status.textContent = `${label} failed: ${(error as Error).message}`;
-  } finally {
-    stage.start();
-    exportButtons.forEach((b) => b && (b.disabled = false));
-  }
-}
-
-document.querySelector<HTMLButtonElement>('#export-png')?.addEventListener('click', () =>
-  runExport('PNG', async (set) => {
-    set('Rendering PNG...');
-    const r = new OfflineRenderer(1080, 1920);
-    r.render(sceneDraw, { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
-    download(await r.png(), 'ascii-scene.png');
-    r.dispose();
-    set('PNG saved.');
-  }),
-);
-
-document.querySelector<HTMLButtonElement>('#export-mp4')?.addEventListener('click', () =>
-  runExport('MP4', async (set) => {
-    const blob = await exportMp4({
-      draw: sceneDraw,
-      duration: 10,
-      onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
-    });
-    download(blob, 'ascii-scene-short.mp4');
-    set('MP4 saved (1080×1920, 10 s, 30 fps).');
-  }),
-);
-
-document.querySelector<HTMLButtonElement>('#export-gif')?.addEventListener('click', () =>
-  runExport('GIF', async (set) => {
-    const blob = await exportGif({
-      draw: sceneDraw,
-      onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
-    });
-    download(blob, 'ascii-scene.gif');
-    set('GIF saved.');
-  }),
-);
 
 const renderHud = (): void => {
   if (el.fps) el.fps.textContent = stage.fpsMeter.value.toFixed(0);
@@ -104,6 +266,7 @@ renderHud();
 
 window.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
   switch (event.key.toLowerCase()) {
     case 'g':
       stage.settings.glow = stage.settings.glow > 0 ? 0 : 1.6;
@@ -138,7 +301,71 @@ window.addEventListener('keydown', (event) => {
 
 stage.start();
 
-// Surface WebGL failures on the page instead of a blank screen.
+// ---- Export -------------------------------------------------------------
+
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const exportButtons = ['#export-png', '#export-gif', '#export-mp4'].map((sel) =>
+  document.querySelector<HTMLButtonElement>(sel),
+);
+
+async function runExport(label: string, job: (set: (text: string) => void) => Promise<void>): Promise<void> {
+  // Pause the live preview while exporting, so it doesn't compete for the GPU.
+  exportButtons.forEach((b) => b && (b.disabled = true));
+  stage.stop();
+  try {
+    await job((text) => {
+      status.textContent = text;
+    });
+  } catch (error) {
+    status.textContent = `${label} failed: ${(error as Error).message}`;
+  } finally {
+    stage.start();
+    exportButtons.forEach((b) => b && (b.disabled = false));
+  }
+}
+
+$<HTMLButtonElement>('#export-png').addEventListener('click', () =>
+  runExport('PNG', async (set) => {
+    set('Rendering PNG...');
+    const r = new OfflineRenderer(1080, 1920);
+    r.render((g, t) => draw(g, t), { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
+    download(await r.png(), 'ascii-scene.png');
+    r.dispose();
+    set('PNG saved.');
+  }),
+);
+
+$<HTMLButtonElement>('#export-mp4').addEventListener('click', () =>
+  runExport('MP4', async (set) => {
+    const blob = await exportMp4({
+      draw: (g, t) => draw(g, t),
+      duration: 10,
+      onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
+    });
+    download(blob, 'ascii-scene-short.mp4');
+    set('MP4 saved (1080×1920, 10 s, 30 fps).');
+  }),
+);
+
+$<HTMLButtonElement>('#export-gif').addEventListener('click', () =>
+  runExport('GIF', async (set) => {
+    const blob = await exportGif({
+      draw: (g, t) => draw(g, t),
+      onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
+    });
+    download(blob, 'ascii-scene.gif');
+    set('GIF saved.');
+  }),
+);
+
 window.addEventListener('error', (event) => {
   errorBox.hidden = false;
   errorBox.textContent = `Something went wrong: ${event.message}`;

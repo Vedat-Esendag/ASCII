@@ -1,0 +1,9 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Starry night",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 260, "depth": 0.92 } },
+    { "element": "moon", "settings": { "x": 0.25, "y": 0.2, "depth": 0.7 } }
+  ]
+}

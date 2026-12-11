@@ -30,6 +30,23 @@
         <kbd>space</kbd> pause &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>H</kbd> hide
       </p>
     </aside>
+    <aside id="editor" aria-label="Scene editor">
+      <label class="row">
+        <span>Preset</span>
+        <select id="preset"></select>
+      </label>
+      <h2>Layers</h2>
+      <ol id="layers"></ol>
+      <div class="row">
+        <select id="add-element" aria-label="Element to add"></select>
+        <button id="add-layer" type="button">Add</button>
+      </div>
+      <h2>Settings</h2>
+      <div id="settings"></div>
+      <div class="row">
+        <button id="share" type="button">Copy share link</button>
+      </div>
+    </aside>
     <div id="error" hidden></div>
     <script type="module" src="./src/main.ts"></script>
   </body>
