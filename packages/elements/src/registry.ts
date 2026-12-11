@@ -15,7 +15,30 @@ export interface ColorSpec {
   default: string;
 }
 
-export type SettingSpec = NumberSpec | ColorSpec;
+/** A pick from a fixed list of names. */
+export interface ChoiceSpec {
+  kind: 'choice';
+  label: string;
+  default: string;
+  options: string[];
+}
+
+/** On or off. Stored as 1 or 0. */
+export interface ToggleSpec {
+  kind: 'toggle';
+  label: string;
+  default: number;
+}
+
+/** Free text, such as your own characters. */
+export interface TextSpec {
+  kind: 'text';
+  label: string;
+  default: string;
+  maxLength: number;
+}
+
+export type SettingSpec = NumberSpec | ColorSpec | ChoiceSpec | ToggleSpec | TextSpec;
 export type SettingValue = number | string;
 export type Settings = Record<string, SettingValue>;
 
@@ -57,6 +80,26 @@ export const num = (label: string, def: number, min: number, max: number, step =
 
 export const color = (label: string, def: string): ColorSpec => ({ kind: 'color', label, default: def });
 
+export const choice = (label: string, def: string, options: string[]): ChoiceSpec => ({
+  kind: 'choice',
+  label,
+  default: def,
+  options,
+});
+
+export const toggle = (label: string, def: boolean): ToggleSpec => ({
+  kind: 'toggle',
+  label,
+  default: def ? 1 : 0,
+});
+
+export const text = (label: string, def: string, maxLength = 40): TextSpec => ({
+  kind: 'text',
+  label,
+  default: def,
+  maxLength,
+});
+
 const registry = new Map<string, ElementDef>();
 
 export function defineElement(def: ElementDef): ElementDef {
@@ -94,6 +137,19 @@ export function resolveSettings(def: ElementDef, input: Settings = {}): Settings
         throw new Error(`"${def.id}.${key}" must be a number`);
       }
       out[key] = Math.min(spec.max, Math.max(spec.min, raw));
+    } else if (spec.kind === 'choice') {
+      if (typeof raw !== 'string' || !spec.options.includes(raw)) {
+        throw new Error(`"${def.id}.${key}" must be one of: ${spec.options.join(', ')}`);
+      }
+      out[key] = raw;
+    } else if (spec.kind === 'toggle') {
+      if (raw !== 0 && raw !== 1) throw new Error(`"${def.id}.${key}" must be 0 or 1`);
+      out[key] = raw;
+    } else if (spec.kind === 'text') {
+      if (typeof raw !== 'string' || raw.length > spec.maxLength) {
+        throw new Error(`"${def.id}.${key}" must be text of at most ${spec.maxLength} characters`);
+      }
+      out[key] = raw;
     } else {
       if (typeof raw !== 'string' || !HEX.test(raw)) {
         throw new Error(`"${def.id}.${key}" must be a hex color like #a1b2c3`);
