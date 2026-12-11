@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Living ASCII scenes, rendered with WebGL2." />
+    <meta name="theme-color" content="#030406" />
+    <link rel="icon" href="data:," />
+    <title>ASCII Scene Studio · engine test pattern</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Animated ASCII test pattern"></canvas>
+    <aside id="hud" aria-live="off">
+      <div class="hud-title">ascii scene studio <span>· engine</span></div>
+      <dl>
+        <dt>fps</dt><dd id="hud-fps">-</dd>
+        <dt>grid</dt><dd id="hud-grid">-</dd>
+        <dt>glyphs</dt><dd id="hud-glyphs">-</dd>
+        <dt>glow</dt><dd id="hud-glow">-</dd>
+      </dl>
+      <p class="hud-keys">
+        <kbd>G</kbd> glow &nbsp;<kbd>↑</kbd><kbd>↓</kbd> strength &nbsp;<kbd>[</kbd><kbd>]</kbd> cell size<br />
+        <kbd>space</kbd> pause &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>H</kbd> hide
+      </p>
+    </aside>
+    <div id="error" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

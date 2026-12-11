@@ -1,0 +1,29 @@
+{
+  "name": "ascii-scene-studio",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Living ASCII scenes: a hand-crafted element library, a composer, and one-click Shorts export.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ascii-scene-studio/composer",
+    "build": "npm run build -w @ascii-scene-studio/composer",
+    "preview": "npm run preview -w @ascii-scene-studio/composer",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

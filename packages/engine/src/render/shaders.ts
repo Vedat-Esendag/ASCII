@@ -1,0 +1,122 @@
+/** GLSL for the renderer. Every pass draws one full-screen triangle. */
+
+export const FULLSCREEN_VS = /* glsl */ `#version 300 es
+out vec2 vUv;
+void main() {
+  // Three vertices that cover the screen, no buffers needed.
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/** Stamps one atlas glyph per grid cell, tinted by the cell's color. */
+export const GLYPH_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+
+uniform sampler2D uAtlas;
+uniform sampler2D uCells;   // glyph lo, glyph hi, brightness, depth
+uniform sampler2D uColors;  // r, g, b
+uniform vec2 uResolution;   // target size in px
+uniform vec2 uOffset;       // grid origin in px, from the top left
+uniform vec2 uCellSize;     // px
+uniform ivec2 uGridSize;    // cols, rows
+uniform int uAtlasColumns;
+uniform vec2 uAtlasSize;    // px
+uniform float uFog;         // how much far cells dim, 0..1
+
+out vec4 outColor;
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) - uOffset;
+  vec2 cellF = px / uCellSize;
+  ivec2 cell = ivec2(floor(cellF));
+  if (cell.x < 0 || cell.y < 0 || cell.x >= uGridSize.x || cell.y >= uGridSize.y) {
+    outColor = vec4(0.0);
+    return;
+  }
+
+  vec4 data = texelFetch(uCells, cell, 0);
+  int glyph = int(data.r * 255.0 + 0.5) + int(data.g * 255.0 + 0.5) * 256;
+  if (glyph == 0) {
+    outColor = vec4(0.0);
+    return;
+  }
+
+  ivec2 slot = ivec2(glyph % uAtlasColumns, glyph / uAtlasColumns);
+  vec2 inCell = fract(cellF);
+  vec2 atlasPx = (vec2(slot) + inCell) * uCellSize;
+  float coverage = texture(uAtlas, atlasPx / uAtlasSize).a;
+
+  float brightness = data.b;
+  float depth = data.a;
+  vec3 color = texelFetch(uColors, cell, 0).rgb * brightness * (1.0 - uFog * depth);
+  outColor = vec4(color * coverage, 1.0);
+}`;
+
+/** Halves the image with a 4-tap box filter (13-tap would be smoother; this is plenty for text). */
+export const DOWNSAMPLE_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+uniform vec2 uTexel; // 1 / source size
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec4 a = texture(uSource, vUv + uTexel * vec2(-1.0, -1.0));
+  vec4 b = texture(uSource, vUv + uTexel * vec2( 1.0, -1.0));
+  vec4 c = texture(uSource, vUv + uTexel * vec2(-1.0,  1.0));
+  vec4 d = texture(uSource, vUv + uTexel * vec2( 1.0,  1.0));
+  outColor = (a + b + c + d) * 0.25;
+}`;
+
+/** Separable 9-tap Gaussian, done in 5 fetches using linear filtering. */
+export const BLUR_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+uniform vec2 uDirection; // texel step along the blur axis
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec4 sum = texture(uSource, vUv) * 0.2270270270;
+  sum += texture(uSource, vUv + uDirection * 1.3846153846) * 0.3162162162;
+  sum += texture(uSource, vUv - uDirection * 1.3846153846) * 0.3162162162;
+  sum += texture(uSource, vUv + uDirection * 3.2307692308) * 0.0702702703;
+  sum += texture(uSource, vUv - uDirection * 3.2307692308) * 0.0702702703;
+  outColor = sum;
+}`;
+
+/** Background, glyphs, glow and vignette, to the screen. */
+export const COMPOSITE_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uGlow0;
+uniform sampler2D uGlow1;
+uniform sampler2D uGlow2;
+uniform vec3 uBackground;
+uniform float uGlow;      // overall glow strength
+uniform float uGlowTight; // weight of the small, tight halo vs the wide one, 0..1
+uniform float uVignette;
+uniform vec2 uResolution;
+in vec2 vUv;
+out vec4 outColor;
+
+void main() {
+  vec3 scene = texture(uScene, vUv).rgb;
+  vec3 glow =
+      texture(uGlow0, vUv).rgb * (0.35 + 0.65 * uGlowTight) +
+      texture(uGlow1, vUv).rgb * 0.55 +
+      texture(uGlow2, vUv).rgb * (0.65 - 0.35 * uGlowTight);
+
+  vec2 c = vUv - 0.5;
+  c.x *= uResolution.x / uResolution.y;
+  float vignette = 1.0 - uVignette * smoothstep(0.25, 1.1, length(c));
+
+  vec3 color = uBackground + scene + glow * uGlow;
+  color *= vignette;
+
+  // Tiny dither so dark gradients don't band.
+  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  color += (n - 0.5) / 255.0;
+
+  outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}`;
