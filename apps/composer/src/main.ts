@@ -24,6 +24,11 @@ import starryNightJson from '../../../scenes/starry-night.json';
 import auroraJson from '../../../scenes/aurora.json';
 import rainJson from '../../../scenes/rain.json';
 import firefliesJson from '../../../scenes/fireflies.json';
+import plasmaJson from '../../../scenes/plasma.json';
+import tunnelJson from '../../../scenes/tunnel.json';
+import matrixJson from '../../../scenes/matrix.json';
+import embersJson from '../../../scenes/embers.json';
+import oceanJson from '../../../scenes/ocean.json';
 
 const PRESETS: Record<string, unknown> = {
   'Winter night': winterNightJson,
@@ -31,6 +36,11 @@ const PRESETS: Record<string, unknown> = {
   Aurora: auroraJson,
   Rain: rainJson,
   Fireflies: firefliesJson,
+  Plasma: plasmaJson,
+  Tunnel: tunnelJson,
+  Matrix: matrixJson,
+  Embers: embersJson,
+  Ocean: oceanJson,
 };
 
 const $ = <T extends HTMLElement>(sel: string): T => {

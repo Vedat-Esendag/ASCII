@@ -5,6 +5,7 @@ import { photo } from './photo';
 import { rain } from './rain';
 import { snow } from './snow';
 import { starfield } from './starfield';
+import { plasma, tunnel, matrix, sparks, waves } from './motion';
 import { color, defineElement, num, type Settings } from './registry';
 
 // Settings are checked by resolveSettings before these run, so the casts are safe.
@@ -149,6 +150,92 @@ export const moonDef = defineElement({
       y: n(s, 'y'),
       radius: n(s, 'radius'),
       color: c(s, 'color'),
+      depth: n(s, 'depth'),
+    }),
+});
+
+export const plasmaDef = defineElement({
+  id: 'plasma',
+  name: 'Plasma',
+  settings: {
+    scale: num('Wave size', 0.12, 0.02, 0.5, 0.01),
+    speed: num('Speed', 0.6, 0, 4),
+    colorA: color('Color A', '#7cffb2'),
+    colorB: color('Color B', '#ffb454'),
+    depth: num('Depth', 0.4, 0, 1),
+  },
+  create: (s) =>
+    plasma({
+      scale: n(s, 'scale'),
+      speed: n(s, 'speed'),
+      colorA: c(s, 'colorA'),
+      colorB: c(s, 'colorB'),
+      depth: n(s, 'depth'),
+    }),
+});
+
+export const tunnelDef = defineElement({
+  id: 'tunnel',
+  name: 'Tunnel',
+  settings: {
+    rings: num('Rings', 8, 1, 30, 1),
+    speed: num('Speed', 1.2, 0, 6),
+    color: color('Color', '#7cffb2'),
+    depth: num('Depth', 0.4, 0, 1),
+  },
+  create: (s) =>
+    tunnel({ rings: n(s, 'rings'), speed: n(s, 'speed'), color: c(s, 'color'), depth: n(s, 'depth') }),
+});
+
+export const matrixDef = defineElement({
+  id: 'matrix',
+  name: 'Matrix',
+  settings: {
+    speed: num('Speed', 14, 0, 60, 0.5),
+    trail: num('Trail length', 16, 4, 40, 1),
+    color: color('Color', '#7cffb2'),
+    depth: num('Depth', 0.5, 0, 1),
+  },
+  create: (s) =>
+    matrix({ speed: n(s, 'speed'), trail: n(s, 'trail'), color: c(s, 'color'), depth: n(s, 'depth') }),
+});
+
+export const sparksDef = defineElement({
+  id: 'sparks',
+  name: 'Embers',
+  settings: {
+    amount: num('Embers', 140, 0, 600, 1),
+    rate: num('Rise rate', 1, 0, 5, 0.05),
+    hot: color('Hot', '#ffb454'),
+    cool: color('Cool', '#ff5a3c'),
+    depth: num('Depth', 0.3, 0, 1),
+  },
+  create: (s) =>
+    sparks({
+      amount: Math.round(n(s, 'amount')),
+      rate: n(s, 'rate'),
+      hot: c(s, 'hot'),
+      cool: c(s, 'cool'),
+      depth: n(s, 'depth'),
+    }),
+});
+
+export const wavesDef = defineElement({
+  id: 'waves',
+  name: 'Waves',
+  settings: {
+    speed: num('Speed', 1, 0, 4),
+    level: num('Surface height', 0.55, 0.2, 0.9, 0.01),
+    near: color('Near', '#2a9d8f'),
+    far: color('Far', '#0b3d4f'),
+    depth: num('Depth', 0.6, 0, 1),
+  },
+  create: (s) =>
+    waves({
+      speed: n(s, 'speed'),
+      level: n(s, 'level'),
+      near: c(s, 'near'),
+      far: c(s, 'far'),
       depth: n(s, 'depth'),
     }),
 });

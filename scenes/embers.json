@@ -1,0 +1,9 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Embers",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 90, "depth": 0.95 } },
+    { "element": "sparks", "settings": { "amount": 160, "rate": 1 } }
+  ]
+}

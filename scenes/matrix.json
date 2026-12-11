@@ -1,0 +1,8 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Matrix",
+  "layers": [
+    { "element": "matrix", "settings": { "speed": 14, "trail": 18 } }
+  ]
+}

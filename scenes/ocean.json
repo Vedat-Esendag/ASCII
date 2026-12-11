@@ -1,0 +1,10 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Ocean",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 120, "depth": 0.95 } },
+    { "element": "moon", "settings": { "x": 0.7, "y": 0.2, "radius": 0.06 } },
+    { "element": "waves", "settings": { "speed": 0.9, "level": 0.6 } }
+  ]
+}
