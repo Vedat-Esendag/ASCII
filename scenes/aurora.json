@@ -1,0 +1,9 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Aurora",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 200, "depth": 0.95 } },
+    { "element": "aurora", "settings": { "height": 0.65, "intensity": 2 } }
+  ]
+}

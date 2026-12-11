@@ -1,0 +1,9 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Rain",
+  "layers": [
+    { "element": "aurora", "settings": { "intensity": 0.6, "depth": 0.85 } },
+    { "element": "rain", "settings": { "amount": 260 } }
+  ]
+}

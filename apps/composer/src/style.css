@@ -276,3 +276,8 @@ kbd {
   margin: 4px 4px 0 0;
   cursor: pointer;
 }
+
+#editor audio {
+  width: 100%;
+  margin-top: 6px;
+}

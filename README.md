@@ -2,14 +2,21 @@
 
 Living ASCII scenes: animated, colored text art rendered on the GPU.
 
-> Status: **Phase 1, engine core.** The renderer and a test pattern work. Scenes, the composer and Shorts export come in later phases. See the [issues](../../issues) for the plan.
+**Live:** [the composer](https://vedat-esendag.github.io/ASCII/) · [the gallery](https://vedat-esendag.github.io/ASCII/gallery.html)
+
+![A winter night scene, rendered by the engine](docs/demo.gif)
+
+Turn a photo, such as an album cover, into a living ASCII scene that moves with a song. Or build a scene from hand-made elements: starfield, snow, aurora, moon, rain and fireflies. Export it as a 9:16 Short.
 
 ## What it is
 
-Two layers that work together:
+Three layers that work together:
 
-- **The engine** (`packages/engine`): a character grid, a WebGL2 glyph renderer with a glow pass, and a fixed-step clock. It works without the composer, so developers can use it directly.
-- **The composer** (`apps/composer`): a web page where anyone stacks elements as layers, tunes them with sliders, and exports a vertical Short. It is planned for Phase 5.
+- **The engine** (`packages/engine`): a character grid, a WebGL2 glyph renderer with a glow pass, a fixed-step clock, and the MP4, GIF and PNG exporters. It works without the composer.
+- **The elements** (`packages/elements`): hand-made animated pieces, each with settings. Scenes are JSON files that stack them as layers.
+- **The composer** (`apps/composer`): a web page to build scenes. It has layers, sliders, presets, share links, photo layers, a song that pulses the scene, and exports.
+
+To add your own element, see [docs/writing-an-element.md](docs/writing-an-element.md).
 
 ## Run it
 
@@ -20,7 +27,7 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-Keys on the test pattern: `G` glow, `↑` / `↓` glow strength, `[` / `]` cell size, `space` pause, `F` fullscreen, `H` hide the panel.
+Keys: `G` glow, `↑` / `↓` glow strength, `[` / `]` cell size, `space` pause, `F` fullscreen, `H` hide the panel.
 
 ## Develop
 
@@ -38,8 +45,14 @@ packages/engine/src/
   grid/      Charset, CharGrid, colors
   clock/     fixed-step Clock, FPS meter
   render/    GlyphAtlas, WebGL2 Renderer, shaders
+  export/    MP4, GIF, PNG exporters and the offline renderer
   Stage.ts   canvas, clock and renderer wired together
-apps/composer/   the web page
+packages/elements/src/
+  registry.ts   element definitions, settings and validation
+  scene.ts      scene files: parse, build, layers
+  *.ts          starfield, snow, aurora, moon, rain, fireflies, photo
+scenes/          preset scenes (JSON)
+apps/composer/   the web page and the gallery
 ```
 
 ## License

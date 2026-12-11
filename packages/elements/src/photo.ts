@@ -132,16 +132,18 @@ export function photo(image: ImageLike, options: PhotoOptions = {}): Element {
     }
     const s = cache;
     const t = tick.time;
+    // Loud passages make the picture shimmer more and glow brighter.
+    const level = tick.level ?? 0;
     for (let y = 0; y < s.rows; y++) {
       for (let x = 0; x < s.cols; x++) {
         const i = y * s.cols + x;
         if (!s.inside[i]) continue;
 
         const wobble = noise3(x * 0.25, y * 0.25, t * 0.7) * 2 - 1;
-        const l = clamp01(s.lum[i]! * (1 + alive * 0.25 * wobble));
+        const l = clamp01(s.lum[i]! * (1 + (alive * (1 + level)) * 0.25 * wobble));
         const photoColor: RGB = { r: s.rgb[i * 3]!, g: s.rgb[i * 3 + 1]!, b: s.rgb[i * 3 + 2]! };
         const color = mix(tint, photoColor, colorMix);
-        grid.set(x, y, rampChar(RAMP, l), color, 0.15 + 0.85 * l, depth);
+        grid.set(x, y, rampChar(RAMP, l), color, (0.15 + 0.85 * l) * (1 + 0.6 * level), depth);
       }
     }
   };

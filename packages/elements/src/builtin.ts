@@ -1,6 +1,8 @@
 import { aurora } from './aurora';
 import { moon } from './moon';
+import { fireflies } from './fireflies';
 import { photo } from './photo';
+import { rain } from './rain';
 import { snow } from './snow';
 import { starfield } from './starfield';
 import { color, defineElement, num, type Settings } from './registry';
@@ -91,6 +93,44 @@ export const photoDef = defineElement({
       depth: n(s, 'depth'),
     });
   },
+});
+
+export const rainDef = defineElement({
+  id: 'rain',
+  name: 'Rain',
+  settings: {
+    amount: num('Streaks', 220, 0, 1000, 1),
+    speed: num('Fall speed', 22, 0, 60, 0.5),
+    slant: num('Slant', 3, -10, 10, 0.1),
+    depth: num('Depth', 0.1, 0, 1),
+    color: color('Color', '#b8dcff'),
+  },
+  create: (s) =>
+    rain({
+      amount: Math.round(n(s, 'amount')),
+      speed: n(s, 'speed'),
+      slant: n(s, 'slant'),
+      depth: n(s, 'depth'),
+      color: c(s, 'color'),
+    }),
+});
+
+export const firefliesDef = defineElement({
+  id: 'fireflies',
+  name: 'Fireflies',
+  settings: {
+    count: num('Fireflies', 40, 0, 300, 1),
+    blink: num('Blink speed', 1, 0, 4, 0.05),
+    depth: num('Depth', 0.6, 0, 1),
+    color: color('Color', '#d6ff7a'),
+  },
+  create: (s) =>
+    fireflies({
+      count: Math.round(n(s, 'count')),
+      blink: n(s, 'blink'),
+      depth: n(s, 'depth'),
+      color: c(s, 'color'),
+    }),
 });
 
 export const moonDef = defineElement({
