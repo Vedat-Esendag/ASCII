@@ -40,8 +40,8 @@ export function snow({
       const x = wrap(rnd(i + 1) * cols + tick.time * drift + Math.sin(tick.time * 0.7 + i) * 1.5, cols);
       const y = wrap(rnd(i + 2) * rows + tick.time * fall, rows);
 
-      const ch = nearness > 0.66 ? 'o' : nearness > 0.33 ? '*' : '.';
-      grid.set(Math.floor(x), Math.floor(y), ch, c, 0.5 + 0.5 * nearness, d);
+      const ch = nearness > 0.5 ? '•' : nearness > 0.2 ? '·' : '.';
+      grid.set(Math.floor(x), Math.floor(y), ch, c, 0.6 + 0.4 * nearness, d);
     }
   };
 }
