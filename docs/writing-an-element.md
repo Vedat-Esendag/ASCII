@@ -80,4 +80,6 @@ Then run `npm run check`.
 
 ## Audio
 
+Pictures can be live. A video or webcam source sets `version` on its image each time the frame changes, so a photo layer resamples on the new frame. Still pictures leave `version` out.
+
 When a song plays, `tick.level` holds its loudness from 0 to 1. Use it to pulse with the music, the way the photo layer does. When there's no song, `level` is undefined, so treat it as 0.

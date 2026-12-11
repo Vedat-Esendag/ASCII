@@ -26,13 +26,36 @@
         <button id="export-png" type="button">PNG</button>
         <button id="export-gif" type="button">GIF</button>
         <button id="export-mp4" type="button">Short (MP4)</button>
+        <label class="length"><span class="sr-only">MP4 length</span>
+          <select id="mp4-length" aria-label="MP4 length">
+            <option value="5">5 s</option>
+            <option value="10" selected>10 s</option>
+            <option value="15">15 s</option>
+          </select>
+        </label>
         <span id="export-status" aria-live="polite"></span>
       </div>
       <p class="hud-keys">
         <kbd>G</kbd> glow &nbsp;<kbd>↑</kbd><kbd>↓</kbd> strength &nbsp;<kbd>[</kbd><kbd>]</kbd> cell size<br />
-        <kbd>space</kbd> pause &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>H</kbd> hide
+        <kbd>space</kbd> pause &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>H</kbd> hide &nbsp;<kbd>?</kbd> all keys
       </p>
     </aside>
+    <section id="help" aria-label="Keyboard shortcuts" hidden>
+      <div class="help-card">
+        <h2>Keys</h2>
+        <dl>
+          <dt><kbd>space</kbd></dt><dd>pause or resume the scene</dd>
+          <dt><kbd>G</kbd></dt><dd>glow on or off</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>glow strength</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>cell size</dd>
+          <dt><kbd>F</kbd></dt><dd>fullscreen</dd>
+          <dt><kbd>H</kbd></dt><dd>hide or show the info panel</dd>
+          <dt><kbd>?</kbd></dt><dd>this list</dd>
+          <dt><kbd>Esc</kbd></dt><dd>close this list</dd>
+        </dl>
+        <p class="hint">Keys are off while you type in a field or press a button.</p>
+      </div>
+    </section>
     <aside id="editor" aria-label="Scene editor">
       <label class="row">
         <span>Preset</span>
