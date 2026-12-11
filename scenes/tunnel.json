@@ -1,0 +1,8 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Tunnel",
+  "layers": [
+    { "element": "tunnel", "settings": { "rings": 9, "speed": 1.1 } }
+  ]
+}

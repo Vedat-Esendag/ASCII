@@ -1,0 +1,8 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Plasma",
+  "layers": [
+    { "element": "plasma", "settings": { "scale": 0.12, "speed": 0.5 } }
+  ]
+}
