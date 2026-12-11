@@ -98,3 +98,36 @@ kbd {
   text-align: center;
   color: #ffb4a8;
 }
+
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.export button {
+  font: inherit;
+  color: var(--fg);
+  background: rgb(127 227 255 / 10%);
+  border: 1px solid rgb(127 227 255 / 25%);
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.export button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+#export-status {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* The error overlay sets display, which would override the hidden attribute. */
+#error[hidden] {
+  display: none;
+}

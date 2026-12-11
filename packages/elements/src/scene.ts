@@ -1,4 +1,4 @@
-import { CharGrid, type Tick } from '@ascii-scene-studio/engine';
+import { CharGrid, type CodePanel, type Tick } from '@ascii-scene-studio/engine';
 import { getElementDef, resolveSettings, type Settings } from './registry';
 import type { Element } from './util';
 
@@ -17,6 +17,8 @@ export interface SceneFile {
   version: 1;
   name: string;
   layers: LayerFile[];
+  /** Optional scrolling code panel for exports. */
+  codePanel?: CodePanel;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -32,12 +34,24 @@ export function parseScene(json: unknown): SceneFile {
   if (typeof json.name !== 'string' || json.name.trim() === '') throw new Error('Scene needs a name');
   if (!Array.isArray(json.layers)) throw new Error('Scene "layers" must be a list');
 
-  return {
+  const scene: SceneFile = {
     format: 'ascii-scene',
     version: 1,
     name: json.name,
     layers: json.layers.map((raw, i) => parseLayer(raw, i)),
   };
+  if (json.codePanel !== undefined) scene.codePanel = parseCodePanel(json.codePanel);
+  return scene;
+}
+
+function parseCodePanel(raw: unknown): CodePanel {
+  if (!isObject(raw)) throw new Error('codePanel must be an object');
+  if (typeof raw.text !== 'string') throw new Error('codePanel needs a "text" string');
+  const speed = raw.speed ?? 4;
+  if (typeof speed !== 'number' || !(speed >= 0 && speed <= 20)) throw new Error('codePanel speed must be 0 to 20');
+  const height = raw.height ?? 0.25;
+  if (typeof height !== 'number' || !(height >= 0.1 && height <= 0.5)) throw new Error('codePanel height must be 0.1 to 0.5');
+  return { text: raw.text, speed, height };
 }
 
 function parseLayer(raw: unknown, index: number): LayerFile {
