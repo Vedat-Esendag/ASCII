@@ -45,10 +45,10 @@ const errorBox = $<HTMLElement>('#error');
 const status = $<HTMLElement>('#export-status');
 
 const stage = new Stage(canvas, {
-  cellSize: 16,
+  cellSize: 12, // finer than v1: less chunky
   fps: 60,
   preloadChars: RAMPS.standard + RAMPS.detailed + '@%•·',
-  render: { glow: 1.6, glowTightness: 0.5, vignette: 0.35 },
+  render: { glow: 1.6, glowTightness: 0.5, vignette: 0.35, background: { r: 0.008, g: 0.014, b: 0.01 } },
 });
 
 // Share links: the scene is JSON, encoded as URL-safe base64 in the hash.
@@ -77,7 +77,9 @@ function sceneFromHash(): SceneFile | null {
 // The scene is the only state. Everything else is rebuilt from it.
 // ?preset=Rain opens a preset directly (used by the gallery).
 const presetParam = new URLSearchParams(location.search).get('preset');
-const startPreset = presetParam && PRESETS[presetParam] ? presetParam : 'Winter night';
+// Matching ignores case, so ?preset=rain and ?preset=Rain both work.
+const startPreset =
+  Object.keys(PRESETS).find((name) => name.toLowerCase() === presetParam?.toLowerCase()) ?? 'Winter night';
 let scene: SceneFile = sceneFromHash() ?? parseScene(PRESETS[startPreset]);
 // Pictures the person loads. They live only in this browser, never in the scene or the share link.
 const assets: Record<string, ImageLike> = {};
