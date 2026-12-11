@@ -1,6 +1,6 @@
 # ASCII Studio v2 plan
 
-Status: proposed, 2026-12-11. Owner: Claude (planning and build). Decisions by Vedat: merge each PR.
+Status: milestones M1 to M3 built and in PRs (#28, #29, #30); M4 in PR. Owner: Claude (planning and build). Vedat merges each PR.
 
 ## Where v1 stands
 

@@ -303,3 +303,56 @@ input[type='checkbox'] {
   border-color: var(--amber);
   color: var(--amber);
 }
+
+/* Keys list: a plain overlay over the scene. */
+#help {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(2 4 3 / 72%);
+  z-index: 10;
+}
+
+#help[hidden] {
+  display: none;
+}
+
+.help-card {
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.help-card dl {
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+}
+
+.help-card dt {
+  color: var(--accent);
+}
+
+.help-card dd {
+  color: var(--fg);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.export .length select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 4px;
+}

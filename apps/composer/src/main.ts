@@ -51,6 +51,7 @@ const $ = <T extends HTMLElement>(sel: string): T => {
 
 const canvas = $<HTMLCanvasElement>('#stage');
 const hud = $<HTMLElement>('#hud');
+const helpBox = $<HTMLElement>('#help');
 const errorBox = $<HTMLElement>('#error');
 const status = $<HTMLElement>('#export-status');
 
@@ -459,6 +460,12 @@ window.addEventListener('keydown', (event) => {
     case 'h':
       hud.classList.toggle('hidden');
       return;
+    case '?':
+      helpBox.hidden = !helpBox.hidden;
+      return;
+    case 'escape':
+      helpBox.hidden = true;
+      return;
     default:
       return;
   }
@@ -619,16 +626,18 @@ $<HTMLButtonElement>('#export-png').addEventListener('click', () =>
   }),
 );
 
+const mp4Length = $<HTMLSelectElement>('#mp4-length');
+
 $<HTMLButtonElement>('#export-mp4').addEventListener('click', () =>
   runExport('MP4', async (set) => {
     const blob = await exportMp4({
       draw: (g, t) => draw(g, t),
       beforeFrame: exportBeforeFrame(),
-      duration: 10,
+      duration: Number(mp4Length.value),
       onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
     });
     download(blob, 'ascii-scene-short.mp4');
-    set('MP4 saved (1080×1920, 10 s, 30 fps).');
+    set(`MP4 saved (1080×1920, ${mp4Length.value} s, 30 fps).`);
   }),
 );
 

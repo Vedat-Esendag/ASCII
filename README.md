@@ -6,7 +6,7 @@ Living ASCII scenes: animated, colored text art rendered on the GPU.
 
 ![A winter night scene, rendered by the engine](docs/demo.gif)
 
-Turn a photo, such as an album cover, into a living ASCII scene that moves with a song. Or build a scene from hand-made elements: starfield, snow, aurora, moon, rain and fireflies. Export it as a 9:16 Short.
+Turn a photo, such as an album cover, into a living ASCII scene that moves with a song. Or build a scene from hand-made elements: starfield, snow, aurora, moon, rain, fireflies, plasma, tunnel, matrix, embers and waves. Ten presets are ready to open. Export it as a 9:16 Short. A video or your webcam can be the picture too.
 
 ## What it is
 
@@ -50,8 +50,8 @@ packages/engine/src/
 packages/elements/src/
   registry.ts   element definitions, settings and validation
   scene.ts      scene files: parse, build, layers
-  *.ts          starfield, snow, aurora, moon, rain, fireflies, photo
-scenes/          preset scenes (JSON)
+  *.ts          starfield, snow, aurora, moon, rain, fireflies, photo, and motion (plasma, tunnel, matrix, sparks, waves)
+scenes/          the ten preset scenes (JSON)
 apps/composer/   the web page and the gallery
 tools/cover2ascii/  standalone Python tool: square image to looping ASCII clip
 ```
