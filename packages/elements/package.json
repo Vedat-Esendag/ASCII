@@ -1,0 +1,14 @@
+{
+  "name": "@ascii-scene-studio/elements",
+  "version": "0.1.0",
+  "description": "Hand-coded animated ASCII elements and preset scenes.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "dependencies": {
+    "@ascii-scene-studio/engine": "*"
+  }
+}
