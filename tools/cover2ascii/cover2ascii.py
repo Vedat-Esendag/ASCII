@@ -47,6 +47,58 @@ def build_atlas(chars, font, cw, ch):
     return np.stack(masks)
 
 
+FONTS = {
+    "sans": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "serif": "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+    "light": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+}
+
+
+def _box_bg(arr, x0, y0, x1, y1):
+    """Median colour of a box's border: what the area looks like without its text."""
+    edge = np.concatenate([arr[y0, x0:x1], arr[y1 - 1, x0:x1], arr[y0:y1, x0], arr[y0:y1, x1 - 1]])
+    return tuple(int(v) for v in np.median(edge, 0))
+
+
+def retype(img, spec):
+    """Redraw a cover's text crisply ("draw"), or erase it under typed text ("type" with "erase")."""
+    S = img.size[0]
+    arr = np.asarray(img).copy()
+    out = img.copy()
+    d = ImageDraw.Draw(out)
+    mask = Image.new("L", (S, S), 0)
+    cimg = Image.new("RGB", (S, S), (255, 255, 255))
+    dm = ImageDraw.Draw(mask)
+    dc = ImageDraw.Draw(cimg)
+    for tx in spec.get("text", []):
+        if tx.get("mode", "type") == "type" and not tx.get("erase"):
+            continue
+        x0, y0, x1, y1 = (int(v * S) for v in tx["box"])
+        if tx.get("erase", True):
+            bg = tx.get("bg")
+            bg = tuple(int(c * 255) for c in bg) if bg else _box_bg(arr, max(0, x0 - 2), max(0, y0 - 2), min(S, x1 + 2), min(S, y1 + 2))
+            d.rectangle((x0, y0, x1, y1), fill=bg)
+        if tx.get("mode", "type") != "draw":
+            continue
+        lines = tx["lines"]
+        lh = (y1 - y0) / len(lines)
+        fpath = FONTS.get(tx.get("font", "sans"), FONTS["sans"])
+        size = int(lh * 0.95)
+        f = ImageFont.truetype(fpath, size)
+        while size > 6 and max(f.getlength(l) for l in lines) > (x1 - x0):
+            size -= 1
+            f = ImageFont.truetype(fpath, size)
+        col = tuple(int(c * 255) for c in tx.get("color", [1, 1, 1]))
+        dc.rectangle((x0, y0, x1, y1), fill=col)
+        for i, line in enumerate(lines):
+            cy = y0 + (i + 0.5) * lh
+            if tx.get("align", "center") == "left":
+                dm.text((x0, cy), line, font=f, fill=255, anchor="lm")
+            else:
+                dm.text(((x0 + x1) / 2, cy), line, font=f, fill=255, anchor="mm")
+    return out, mask, cimg
+
+
 def bilinear(img, x, y):
     """Sample img (H,W[,C]) at float pixel coords x,y (same shape), clamped."""
     h, w = img.shape[:2]
@@ -75,10 +127,12 @@ def main():
     ap.add_argument("--subtitle", default="")
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--font-size", type=int, default=11)
+    ap.add_argument("--font-size", type=int, default=8)
     ap.add_argument("--still", help="write one frame PNG here and exit")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--still-t", type=float, default=0.42)
+    ap.add_argument("--text-thr", type=float, default=0.22, help="coverage for a drawn-text cell")
+    ap.add_argument("--blur", type=float, default=0.35, help="sampling blur, in cells")
     ap.add_argument("--detail", type=float, default=1.4, help="local contrast boost")
     ap.add_argument("--gamma", type=float, default=0.7, help="tone curve, below 1 lifts mid-tones")
     ap.add_argument("--shape", type=int, default=0, help="1: pick glyphs by shape (more detail), 0: tone ramp + edges")
@@ -112,10 +166,13 @@ def main():
         w0, h0 = src.size
         src = src.crop((int(x0 * w0), int(y0 * h0), int(x1 * w0), int(y1 * h0)))
     src = src.resize((S, S), Image.LANCZOS)
+    src, text_mask_img, text_col_img = retype(src, spec)
     base = np.asarray(src, np.float32) / 255.0
+    text_cov = np.asarray(text_mask_img.resize((cols, cover_rows), Image.BOX), np.float32) / 255.0
+    text_rgb = np.asarray(text_col_img.resize((cols, cover_rows), Image.NEAREST), np.float32) / 255.0
     motion = Motion(spec.get("effects", []), S, seed=a.seed, fills=spec.get("fill"))
     base_moving = motion.prepare(base)
-    blur_r = max(1.0, S / cols * 0.45)
+    blur_r = max(0.8, S / cols * a.blur)
     lum_w = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
     def blur(arr, r):
@@ -211,7 +268,7 @@ def main():
         return np.asarray(im, np.float32) / 255.0
 
     def compose(idx, col, rows, glow=None):
-        g = atlas[idx]  # rows, cols, chh, cw
+        g = atlas_all[idx]  # rows, cols, chh, cw
         out = g[..., None] * col[:, :, None, None, :]
         out = out.transpose(0, 2, 1, 3, 4).reshape(rows * chh, cols * cw, 3)
         if glow is not None:
@@ -220,6 +277,54 @@ def main():
             gm = g.transpose(0, 2, 1, 3).reshape(rows * chh, cols * cw)[..., None]
             out = out + (1 - gm) * (np.asarray(gi, np.float32) / 255.0)
         return out
+
+    # printable glyphs available for typed text
+    type_chars = [chr(c) for c in range(32, 127)]
+    for ch in type_chars:
+        if ch not in idx_of:
+            idx_of[ch] = len(idx_of)
+    if len(idx_of) > atlas.shape[0]:
+        extra = [c for c, i in sorted(idx_of.items(), key=lambda kv: kv[1]) if i >= atlas.shape[0]]
+        atlas_extra = build_atlas(extra, font, cw, chh)
+        atlas_all = np.concatenate([atlas, atlas_extra])
+    else:
+        atlas_all = atlas
+
+    def type_text(tx, idx, col, glow, t):
+        """Write real characters into the grid so small text stays readable."""
+        x0, y0, x1, y1 = tx["box"]
+        r0, r1 = int(round(y0 * cover_rows)), max(int(round(y0 * cover_rows)) + 1, int(round(y1 * cover_rows)))
+        c0, c1 = int(round(x0 * cols)), int(round(x1 * cols))
+        idx = idx.copy()
+        col = col.copy()
+        glow = glow.copy()
+        if tx.get("clear", True):
+            pad = tx.get("pad", 1)
+            rr0, rr1 = max(0, r0 - pad), min(cover_rows, r1 + pad)
+            cc0, cc1 = max(0, c0 - pad), min(cols, c1 + pad)
+            idx[rr0:rr1, cc0:cc1] = idx_of[" "]
+            glow[rr0:rr1, cc0:cc1] *= tx.get("keep_glow", 1.0)
+        lines = tx["lines"]
+        n = len(lines)
+        rgb = np.array(tx.get("color", [1, 1, 1]), np.float32)
+        for i, line in enumerate(lines):
+            r = r0 + int((i + 0.5) * (r1 - r0) / n)
+            if r < 0 or r >= cover_rows:
+                continue
+            width = c1 - c0
+            step = max(1, width // max(1, len(line))) if tx.get("spread", False) else 1
+            used = (len(line) - 1) * step + 1
+            if tx.get("align", "center") == "left":
+                start = c0
+            else:
+                start = c0 + (width - used) // 2
+            for j, ch in enumerate(line):
+                c = start + j * step
+                if 0 <= c < cols and ch != " ":
+                    idx[r, c] = idx_of[ch]
+                    b = 0.88 + 0.12 * math.sin(2 * math.pi * (t * 2 + j * 0.07 + i * 0.2))
+                    col[r, c] = np.clip(rgb * b, 0, 1)
+        return idx, col, glow
 
     def frame(fi):
         t = fi / nf
@@ -282,6 +387,18 @@ def main():
         Sv = np.clip(Ss * (1.2 - 0.5 * light), 0, 1)
         col = colorize(Hh, Sv, V)
         glow = col * (a.glow * np.clip(Lm, 0, 1) ** 1.2)[..., None] * (Lm >= 0.07)[..., None]
+        if text_cov.max() > 0:
+            # crisp drawn text: solid strokes by coverage, so letters stay readable
+            tc = text_cov
+            tglyph = np.where(tc > 0.62, idx_of["#"], np.where(tc > 0.4, idx_of["*"], idx_of["+"]))
+            on = tc > a.text_thr
+            idx = np.where(on, tglyph, idx)
+            pulse = 0.9 + 0.1 * math.sin(2 * math.pi * t * 2)
+            col = np.where(on[..., None], np.clip(text_rgb * pulse, 0, 1), col)
+            glow = np.where(on[..., None], text_rgb * 0.25, glow)
+        for tx in spec.get("text", []):
+            if tx.get("mode", "type") == "type":
+                idx, col, glow = type_text(tx, idx, col, glow, t)
         cover = compose(idx, col, cover_rows, glow)
 
         # reflection: mirrored, faded, rippling, light glyphs only

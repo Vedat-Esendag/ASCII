@@ -23,7 +23,7 @@ python3 tools/cover2ascii/cover2ascii.py cover.png out.mp4 \
 Add `--motion spec.json` to bring the image to life (see below).
 
 Options: `--seconds` (loop length, default 8), `--fps` (30), `--font-size`
-(11, smaller is finer), `--weight` (JetBrains Mono weight, default Regular),
+(8, smaller is finer), `--weight` (JetBrains Mono weight, default Regular),
 `--glow` (0.3), `--detail` (local contrast, 1.4), `--gamma` (tone curve, 0.7),
 `--vmin` (lowest glyph brightness, 0.62), `--shape 1` (experimental: pick
 glyphs by shape), `--seed`, and `--still frame.png` to
@@ -47,7 +47,17 @@ Coordinates are 0..1 from the top left. Each effect works inside a region,
 | `sweep` | a band of light moving across (a gleam) |
 | `particles` | soft dots that `rise`, `fall`, `float` or `twinkle` |
 
-Examples are in `examples/`: `heartbeat.json`, `spinning-record.json`, `fire.json`.
+### Readable text
+
+ASCII blurs small lettering, so a spec can redraw a cover's text. Each entry
+in `"text"` has `"lines"`, a `"box"` and a `"color"`:
+
+- `"mode": "draw"` erases the box (or fills it with `"bg"`) and paints the
+  text as solid character strokes over the grid. Letters need about six rows
+  to read, so make the box at least 0.06 tall.
+- `"mode": "type"` writes one real character per cell, for small captions.
+
+Examples are in `examples/`: `readable-title.json`, `heartbeat.json`, `spinning-record.json`, `fire.json`.
 
 Near-uniform images (such as an all-black cover) become a sparse field of
 slowly shimmering dust instead of noise.
