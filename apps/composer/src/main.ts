@@ -1,4 +1,4 @@
-import { RAMPS, Stage } from '@ascii-scene-studio/engine';
+import { RAMPS, Stage, exportGif, exportMp4, OfflineRenderer, type DrawScene } from '@ascii-scene-studio/engine';
 import { buildScene, parseScene } from '@ascii-scene-studio/elements';
 import winterNightJson from '../../../scenes/winter-night.json';
 
@@ -26,7 +26,72 @@ const stage = new Stage(canvas, {
 });
 
 // The first preset scene, loaded from its JSON file.
-stage.onDraw(buildScene(parseScene(winterNightJson)));
+const scene = parseScene(winterNightJson);
+const sceneDraw: DrawScene = buildScene(scene);
+stage.onDraw(sceneDraw);
+
+const status = document.querySelector<HTMLElement>('#export-status');
+const exportButtons = ['#export-png', '#export-gif', '#export-mp4']
+  .map((sel) => document.querySelector<HTMLButtonElement>(sel));
+
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function runExport(label: string, job: (set: (text: string) => void) => Promise<void>): Promise<void> {
+  // Stop the live preview while exporting, so it doesn't compete for the GPU.
+  exportButtons.forEach((b) => b && (b.disabled = true));
+  stage.stop();
+  try {
+    await job((text) => {
+      if (status) status.textContent = text;
+    });
+  } catch (error) {
+    if (status) status.textContent = `${label} failed: ${(error as Error).message}`;
+  } finally {
+    stage.start();
+    exportButtons.forEach((b) => b && (b.disabled = false));
+  }
+}
+
+document.querySelector<HTMLButtonElement>('#export-png')?.addEventListener('click', () =>
+  runExport('PNG', async (set) => {
+    set('Rendering PNG...');
+    const r = new OfflineRenderer(1080, 1920);
+    r.render(sceneDraw, { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
+    download(await r.png(), 'ascii-scene.png');
+    r.dispose();
+    set('PNG saved.');
+  }),
+);
+
+document.querySelector<HTMLButtonElement>('#export-mp4')?.addEventListener('click', () =>
+  runExport('MP4', async (set) => {
+    const blob = await exportMp4({
+      draw: sceneDraw,
+      duration: 10,
+      onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
+    });
+    download(blob, 'ascii-scene-short.mp4');
+    set('MP4 saved (1080×1920, 10 s, 30 fps).');
+  }),
+);
+
+document.querySelector<HTMLButtonElement>('#export-gif')?.addEventListener('click', () =>
+  runExport('GIF', async (set) => {
+    const blob = await exportGif({
+      draw: sceneDraw,
+      onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
+    });
+    download(blob, 'ascii-scene.gif');
+    set('GIF saved.');
+  }),
+);
 
 const renderHud = (): void => {
   if (el.fps) el.fps.textContent = stage.fpsMeter.value.toFixed(0);

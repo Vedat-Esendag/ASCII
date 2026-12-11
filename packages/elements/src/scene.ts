@@ -40,6 +40,7 @@ export function parseScene(json: unknown): SceneFile {
   };
 }
 
+
 function parseLayer(raw: unknown, index: number): LayerFile {
   const where = `layer ${index + 1}`;
   if (!isObject(raw)) throw new Error(`${where} must be an object`);

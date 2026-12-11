@@ -6,3 +6,7 @@ export { GlyphAtlas, DEFAULT_FONT, type AtlasOptions } from './render/GlyphAtlas
 export { Renderer, DEFAULT_RENDER_SETTINGS, type RenderSettings } from './render/Renderer';
 export { Stage, type StageOptions, type StepFn, type DrawFn, type ResizeFn } from './Stage';
 export { noise2, noise3 } from './math/noise';
+export { OfflineRenderer, type DrawScene } from './export/offline';
+export { exportMp4, type ExportOptions } from './export/mp4';
+export { exportGif, type GifOptions } from './export/gif';
+export { frameCount, tickFor } from './export/timing';

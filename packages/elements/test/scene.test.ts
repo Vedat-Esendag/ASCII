@@ -99,4 +99,5 @@ describe('scene files', () => {
     // Halo cells are dim; the disc center is bright. Compare the center.
     expect(gHalf.get(40, 20)!.brightness).toBeCloseTo(gFull.get(40, 20)!.brightness * 0.5, 1);
   });
+
 });
