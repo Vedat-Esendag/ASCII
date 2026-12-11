@@ -6,7 +6,8 @@ import { rain } from './rain';
 import { snow } from './snow';
 import { starfield } from './starfield';
 import { plasma, tunnel, matrix, sparks, waves } from './motion';
-import { color, defineElement, num, type Settings } from './registry';
+import { asciiImage } from './convert';
+import { choice, color, defineElement, num, text, toggle, type Settings } from './registry';
 
 // Settings are checked by resolveSettings before these run, so the casts are safe.
 const n = (s: Settings, key: string): number => s[key] as number;
@@ -238,4 +239,48 @@ export const wavesDef = defineElement({
       far: c(s, 'far'),
       depth: n(s, 'depth'),
     }),
+});
+
+const CHARACTER_SETS: Record<string, string> = {
+  Classic: ' .:-=+*#%@',
+  Light: ' .·:;+',
+  Blocks: ' ░▒▓█',
+  Letters: ' .oO0@',
+  Dots: ' ·•●',
+  Binary: ' 01',
+};
+
+export const asciiImageDef = defineElement({
+  id: 'ascii-image',
+  name: 'Convert image',
+  settings: {
+    characters: choice('Characters', 'Classic', [...Object.keys(CHARACTER_SETS), 'Custom']),
+    custom: text('Your characters', ' .:-=+*#', 24),
+    contrast: num('Contrast', 1, 0.2, 3, 0.05),
+    brightness: num('Brightness', 0, -0.5, 0.5, 0.01),
+    invert: toggle('Invert', false),
+    colors: choice('Colour', 'original', ['original', 'mono']),
+    monoColor: color('Mono colour', '#7cffb2'),
+    edges: num('Edges', 0, 0, 1, 0.05),
+    dither: toggle('Dither', false),
+    depth: num('Depth', 0.5, 0, 1),
+  },
+  create: (s, ctx) => {
+    const name = ctx.layerAsset;
+    const image = name !== undefined ? ctx.assets[name] : undefined;
+    if (!image) return () => {};
+    const chosen = c(s, 'characters');
+    const ramp = chosen === 'Custom' ? c(s, 'custom') : (CHARACTER_SETS[chosen] ?? CHARACTER_SETS.Classic!);
+    return asciiImage(image, {
+      ramp,
+      contrast: n(s, 'contrast'),
+      brightness: n(s, 'brightness'),
+      invert: n(s, 'invert') === 1,
+      colors: c(s, 'colors') === 'mono' ? 'mono' : 'original',
+      monoColor: c(s, 'monoColor'),
+      edges: n(s, 'edges'),
+      dither: n(s, 'dither') === 1,
+      depth: n(s, 'depth'),
+    });
+  },
 });
