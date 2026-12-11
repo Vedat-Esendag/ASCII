@@ -20,10 +20,16 @@ import {
 } from '@ascii-scene-studio/elements';
 import winterNightJson from '../../../scenes/winter-night.json';
 import starryNightJson from '../../../scenes/starry-night.json';
+import auroraJson from '../../../scenes/aurora.json';
+import rainJson from '../../../scenes/rain.json';
+import firefliesJson from '../../../scenes/fireflies.json';
 
 const PRESETS: Record<string, unknown> = {
   'Winter night': winterNightJson,
   'Starry night': starryNightJson,
+  Aurora: auroraJson,
+  Rain: rainJson,
+  Fireflies: firefliesJson,
 };
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -68,13 +74,71 @@ function sceneFromHash(): SceneFile | null {
 }
 
 // The scene is the only state. Everything else is rebuilt from it.
-let scene: SceneFile = sceneFromHash() ?? parseScene(winterNightJson);
+// ?preset=Rain opens a preset directly (used by the gallery).
+const presetParam = new URLSearchParams(location.search).get('preset');
+const startPreset = presetParam && PRESETS[presetParam] ? presetParam : 'Winter night';
+let scene: SceneFile = sceneFromHash() ?? parseScene(PRESETS[startPreset]);
 // Pictures the person loads. They live only in this browser, never in the scene or the share link.
 const assets: Record<string, ImageLike> = {};
 let draw: DrawScene = buildScene(scene, assets);
 let selected = 0;
 
-stage.onDraw((grid, tick) => draw(grid, tick));
+// ---- Song ---------------------------------------------------------------
+
+const songInput = $<HTMLInputElement>('#song');
+const player = $<HTMLAudioElement>('#player');
+let audioCtx: AudioContext | null = null;
+let analyser: AnalyserNode | null = null;
+let smoothLevel = 0;
+const samples = new Float32Array(1024);
+
+function connectSong(): void {
+  if (audioCtx) return;
+  audioCtx = new AudioContext();
+  const source = audioCtx.createMediaElementSource(player);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+  analyser.connect(audioCtx.destination);
+}
+
+songInput.addEventListener('change', () => {
+  const file = songInput.files?.[0];
+  if (!file) return;
+  player.src = URL.createObjectURL(file);
+  status.textContent = `Song: ${file.name}. Press play.`;
+});
+
+player.addEventListener('play', () => {
+  connectSong();
+  void audioCtx?.resume();
+});
+
+/** Loudness of the song right now, 0..1, smoothed so it doesn't flicker. */
+function songLevel(): number {
+  if (!analyser || player.paused) {
+    smoothLevel *= 0.9;
+    return smoothLevel;
+  }
+  analyser.getFloatTimeDomainData(samples);
+  let sum = 0;
+  for (const v of samples) sum += v * v;
+  const rms = Math.sqrt(sum / samples.length);
+  const target = Math.min(1, rms * 4);
+  smoothLevel = Math.max(target, smoothLevel * 0.88);
+  return smoothLevel;
+}
+
+stage.onDraw((grid, tick) => {
+  const level = songLevel();
+  // Glow swells with the song, and returns to the set value when it's quiet.
+  stage.settings.glow = glowBase * (1 + 0.8 * level);
+  draw(grid, { ...tick, level });
+});
+
+// ---- Stage --------------------------------------------------------------
+
+let glowBase = 1.6;
 
 function commit(change: (s: SceneFile) => void, rerender = true): void {
   change(scene);
@@ -92,6 +156,7 @@ const settingsEl = $<HTMLElement>('#settings');
 const addSel = $<HTMLSelectElement>('#add-element');
 
 for (const name of Object.keys(PRESETS)) presetSel.add(new Option(name, name));
+presetSel.value = startPreset;
 for (const def of listElementDefs()) addSel.add(new Option(def.name, def.id));
 
 presetSel.addEventListener('change', () => {
@@ -351,13 +416,13 @@ window.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
   switch (event.key.toLowerCase()) {
     case 'g':
-      stage.settings.glow = stage.settings.glow > 0 ? 0 : 1.6;
+      glowBase = glowBase > 0 ? 0 : 1.6;
       break;
     case 'arrowup':
-      stage.settings.glow = Math.min(4, stage.settings.glow + 0.2);
+      glowBase = Math.min(4, glowBase + 0.2);
       break;
     case 'arrowdown':
-      stage.settings.glow = Math.max(0, stage.settings.glow - 0.2);
+      glowBase = Math.max(0, glowBase - 0.2);
       break;
     case '[':
       stage.cellSize -= 2;

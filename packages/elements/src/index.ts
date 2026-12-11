@@ -2,7 +2,9 @@ export { aurora, type AuroraOptions } from './aurora';
 export { moon, type MoonOptions } from './moon';
 export { snow, type SnowOptions } from './snow';
 export { starfield, type StarfieldOptions } from './starfield';
-export { auroraDef, moonDef, photoDef, snowDef, starfieldDef } from './builtin';
+export { auroraDef, firefliesDef, moonDef, photoDef, rainDef, snowDef, starfieldDef } from './builtin';
+export { rain, type RainOptions } from './rain';
+export { fireflies, type FirefliesOptions } from './fireflies';
 export { photo, type PhotoOptions } from './photo';
 export { suggestLayers, type LayerSuggestion } from './suggest';
 export {

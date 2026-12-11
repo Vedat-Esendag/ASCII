@@ -1,0 +1,9 @@
+{
+  "format": "ascii-scene",
+  "version": 1,
+  "name": "Fireflies",
+  "layers": [
+    { "element": "starfield", "settings": { "count": 120, "depth": 0.95 } },
+    { "element": "fireflies", "settings": { "count": 60 } }
+  ]
+}
