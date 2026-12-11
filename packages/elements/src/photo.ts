@@ -16,7 +16,7 @@ export interface PhotoOptions {
 }
 
 // Light to dark, so bright parts of the photo get the heavier characters.
-const RAMP = ' .:-=+*#%@';
+const RAMP = ' ·.:-~=+*';
 
 interface Sample {
   cols: number;
