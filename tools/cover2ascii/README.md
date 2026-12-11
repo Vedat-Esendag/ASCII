@@ -23,7 +23,10 @@ python3 tools/cover2ascii/cover2ascii.py cover.png out.mp4 \
 Add `--motion spec.json` to bring the image to life (see below).
 
 Options: `--seconds` (loop length, default 8), `--fps` (30), `--font-size`
-(13, smaller is finer), `--glow` (0.2), `--seed`, and `--still frame.png` to
+(11, smaller is finer), `--weight` (JetBrains Mono weight, default Regular),
+`--glow` (0.3), `--detail` (local contrast, 1.4), `--gamma` (tone curve, 0.7),
+`--vmin` (lowest glyph brightness, 0.62), `--shape 1` (experimental: pick
+glyphs by shape), `--seed`, and `--still frame.png` to
 write a single preview frame instead of a video.
 
 `--light` and `--wave` set the drifting light band and the gentle wave.

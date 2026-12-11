@@ -31,6 +31,7 @@ FONT_TITLE = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraLight.
 RAMP = " .·:;!+*"
 EDGE = {"h": "-", "v": "|", "d1": "/", "d2": "\\"}
 REFL = " .·,'-:"
+SHAPE = " .,'`^-_:;!|/\\()<>+*irlcvx7L"
 
 
 def build_atlas(chars, font, cw, ch):
@@ -74,18 +75,23 @@ def main():
     ap.add_argument("--subtitle", default="")
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--font-size", type=int, default=13)
+    ap.add_argument("--font-size", type=int, default=11)
     ap.add_argument("--still", help="write one frame PNG here and exit")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--still-t", type=float, default=0.42)
-    ap.add_argument("--glow", type=float, default=0.2)
+    ap.add_argument("--detail", type=float, default=1.4, help="local contrast boost")
+    ap.add_argument("--gamma", type=float, default=0.7, help="tone curve, below 1 lifts mid-tones")
+    ap.add_argument("--shape", type=int, default=0, help="1: pick glyphs by shape (more detail), 0: tone ramp + edges")
+    ap.add_argument("--vmin", type=float, default=0.62, help="lowest colour brightness of a drawn glyph")
+    ap.add_argument("--weight", default="Regular", help="JetBrains Mono weight: Thin, ExtraLight, Light, Regular, Medium")
+    ap.add_argument("--glow", type=float, default=0.3)
     ap.add_argument("--motion", help="JSON motion spec (see motion.py)")
     ap.add_argument("--light", type=float, default=0.22, help="drifting light band strength")
     ap.add_argument("--wave", type=float, default=0.45, help="gentle wave amplitude, in cells")
     a = ap.parse_args()
 
     W, H = 1080, 1920
-    font = ImageFont.truetype(FONT, a.font_size)
+    font = ImageFont.truetype(FONT.replace("Light", a.weight), a.font_size)
     cw = int(round(font.getlength("M")))
     chh = int(round(a.font_size * 1.18))
     cols = W // cw
@@ -132,6 +138,9 @@ def main():
             lumn = np.clip(0.18 + (lum - lo) * 4, 0, 1)
         else:
             lumn = np.clip((lum - lo) / (hi - lo), 0, 1)
+            if a.detail > 0:  # local contrast: bring out detail in dark and flat areas
+                base_l = blur(lumn[..., None].repeat(3, -1), S / 40)[..., 0]
+                lumn = np.clip(lumn + (lumn - base_l) * a.detail, 0, 1)
         soft = blur(lumn[..., None].repeat(3, -1), blur_r * 1.6)[..., 0]
         gx = np.zeros_like(soft)
         gy = np.zeros_like(soft)
@@ -139,9 +148,11 @@ def main():
         gy[1:-1, :] = soft[2:, :] - soft[:-2, :]
         hsv = np.array(Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).convert("HSV"),
                        np.float32) / 255.0
-        return lumn, hsv, gx, gy
+        sharp = presence(blur(img, 0.6)) + presence(blur(np.clip(img - 1, 0, 1), 0.6))
+        global_sharp = np.clip((sharp - lo) / max(hi - lo, 1e-3), 0, 1)
+        return lumn, hsv, gx, gy, global_sharp
 
-    lumn0, _, gx0, gy0 = analyze(base)
+    lumn0, _, gx0, gy0, _ = analyze(base)
     gthr = max(np.percentile(np.hypot(gx0, gy0), 88), 0.02)
 
     rng = np.random.default_rng(a.seed)
@@ -157,12 +168,25 @@ def main():
     RX, RY = np.meshgrid(cx, ry)
     rphase = rng.random((refl_rows, cols))
 
-    chars = sorted(set(RAMP + "".join(EDGE.values()) + REFL))
+    chars = sorted(set(RAMP + "".join(EDGE.values()) + REFL + SHAPE))
     idx_of = {c: i for i, c in enumerate(chars)}
     atlas = build_atlas(chars, font, cw, chh)
     ramp_idx = np.array([idx_of[c] for c in RAMP])
     refl_idx = np.array([idx_of[c] for c in REFL])
     e_h, e_v, e_d1, e_d2 = (idx_of[EDGE[k]] for k in ("h", "v", "d1", "d2"))
+    # shape matching: each glyph's ink in a 3x2 grid of sub-cells
+    SR, SC = 3, 2
+    shape_idx = np.array([idx_of[c] for c in SHAPE])
+    gv = []
+    for gi in shape_idx:
+        m = atlas[gi]
+        v = [m[r * chh // SR:(r + 1) * chh // SR, c * cw // SC:(c + 1) * cw // SC].mean()
+             for r in range(SR) for c in range(SC)]
+        gv.append(v)
+    gv = np.array(gv, np.float32)
+    gv = gv / gv.max()
+    sub_ox = ((np.arange(SC) + 0.5) / SC - 0.5) * (S / cols)
+    sub_oy = ((np.arange(SR) + 0.5) / SR - 0.5) * (S / cover_rows)
 
     # static title layer
     title_layer = Image.new("RGB", (W, H), (0, 0, 0))
@@ -200,7 +224,7 @@ def main():
     def frame(fi):
         t = fi / nf
         tau = 2 * math.pi * t
-        lumn, hsv, gx, gy = analyze(motion.apply(base_moving, t))
+        lumn, hsv, gx, gy, lumn_sharp = analyze(motion.apply(base_moving, t))
         # gentle wave displacement (in source px)
         amp = S / cols * a.wave
         dx = amp * np.sin(2 * math.pi * CY / S * 2.0 + tau)
@@ -223,25 +247,38 @@ def main():
             # black square: sparse slow dust
             L = 0.10 + 0.25 * (sparkle > 0.82) * (0.5 + 0.5 * np.sin(2 * math.pi * (phase + t)))
             Ss = Ss * 0
-        Lm = np.clip(L ** 0.8 * (1 + shim) + light * (0.35 + L), 0, 1)
+        Lm = np.clip(L ** a.gamma * (1 + shim) + light * (0.35 + L), 0, 1)
 
-        n = len(ramp_idx)
-        ri = np.clip((Lm * (n - 1) + 0.6 * np.sin(2 * math.pi * (phase * 3 + t))).round(), 0, n - 1).astype(int)
-        idx = ramp_idx[ri]
-        # edge glyphs where gradient is strong
-        if not flat:
-            ang = (np.degrees(np.arctan2(GY, GX)) + 180) % 180  # gradient dir
-            # line direction is perpendicular to gradient
-            e = np.where((ang < 22.5) | (ang >= 157.5), e_v,
-                np.where(ang < 67.5, e_d1, np.where(ang < 112.5, e_h, e_d2)))
-            # screen y is down: gradient at 45deg means line goes '\' ; swap
-            e = np.where(e == e_d1, e_d2, np.where(e == e_d2, e_d1, e))
-            strong = (GM > gthr) & (Lm > 0.12)
-            idx = np.where(strong, e, idx)
+        if a.shape and not flat:
+            # sample a 3x2 grid inside each cell and pick the glyph whose ink matches it
+            vs = []
+            for r in range(SR):
+                for c in range(SC):
+                    v = bilinear(lumn_sharp, sx + sub_ox[c], sy + sub_oy[r])
+                    vs.append(v)
+            V6 = np.stack(vs, -1)  # rows, cols, 6
+            V6 = np.clip(V6 ** 0.8 * (1 + shim[..., None]) + light[..., None] * 0.6, 0, 1)
+            mean = V6.mean(-1, keepdims=True)
+            # contrast-boost the pattern so structure wins over plain density
+            V6 = np.clip(mean + (V6 - mean) * 1.8, 0, 1)
+            d = ((V6[:, :, None, :] - gv[None, None]) ** 2).sum(-1)
+            idx = shape_idx[d.argmin(-1)]
+        else:
+            n = len(ramp_idx)
+            ri = np.clip((Lm * (n - 1) + 0.6 * np.sin(2 * math.pi * (phase * 3 + t))).round(), 0, n - 1).astype(int)
+            idx = ramp_idx[ri]
+            # edge glyphs where gradient is strong
+            if not flat:
+                ang = (np.degrees(np.arctan2(GY, GX)) + 180) % 180  # gradient dir
+                e = np.where((ang < 22.5) | (ang >= 157.5), e_v,
+                    np.where(ang < 67.5, e_d1, np.where(ang < 112.5, e_h, e_d2)))
+                e = np.where(e == e_d1, e_d2, np.where(e == e_d2, e_d1, e))
+                strong = (GM > gthr) & (Lm > 0.12)
+                idx = np.where(strong, e, idx)
         # blank the darkest cells for a clean black ground
         idx = np.where(Lm < 0.07, idx_of[" "], idx)
 
-        V = np.clip(0.52 + 0.55 * Lm ** 0.8, 0, 1)
+        V = np.clip(a.vmin + (1.05 - a.vmin) * Lm ** 0.7, 0, 1)
         Sv = np.clip(Ss * (1.2 - 0.5 * light), 0, 1)
         col = colorize(Hh, Sv, V)
         glow = col * (a.glow * np.clip(Lm, 0, 1) ** 1.2)[..., None] * (Lm >= 0.07)[..., None]
