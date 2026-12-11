@@ -19,12 +19,26 @@ export type SettingSpec = NumberSpec | ColorSpec;
 export type SettingValue = number | string;
 export type Settings = Record<string, SettingValue>;
 
+/** Extra inputs for building an element: named images supplied by the host page. */
+export interface BuildContext {
+  assets: Record<string, ImageLike>;
+  /** Asset name the layer points at, if any. */
+  layerAsset?: string;
+}
+
+/** Just what the photo element needs from an image: size and RGBA pixels. */
+export interface ImageLike {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray | Uint8Array | number[];
+}
+
 /** Describes an element: what it's called, what it can be tuned by, and how to build it. */
 export interface ElementDef {
   id: string;
   name: string;
   settings: Record<string, SettingSpec>;
-  create: (settings: Settings) => Element;
+  create: (settings: Settings, ctx: BuildContext) => Element;
 }
 
 export const num = (label: string, def: number, min: number, max: number, step = 0.01): NumberSpec => ({

@@ -12,6 +12,8 @@ import {
   listElementDefs,
   parseScene,
   resolveSettings,
+  suggestLayers,
+  type ImageLike,
   type LayerFile,
   type SceneFile,
   type SettingSpec,
@@ -67,7 +69,9 @@ function sceneFromHash(): SceneFile | null {
 
 // The scene is the only state. Everything else is rebuilt from it.
 let scene: SceneFile = sceneFromHash() ?? parseScene(winterNightJson);
-let draw: DrawScene = buildScene(scene);
+// Pictures the person loads. They live only in this browser, never in the scene or the share link.
+const assets: Record<string, ImageLike> = {};
+let draw: DrawScene = buildScene(scene, assets);
 let selected = 0;
 
 stage.onDraw((grid, tick) => draw(grid, tick));
@@ -75,7 +79,7 @@ stage.onDraw((grid, tick) => draw(grid, tick));
 function commit(change: (s: SceneFile) => void, rerender = true): void {
   change(scene);
   scene = parseScene(JSON.parse(JSON.stringify(scene))); // re-check and fill in defaults
-  draw = buildScene(scene);
+  draw = buildScene(scene, assets);
   history.replaceState(null, '', `#scene=${toB64(JSON.stringify(scene))}`);
   if (rerender) renderEditor();
 }
@@ -92,7 +96,7 @@ for (const def of listElementDefs()) addSel.add(new Option(def.name, def.id));
 
 presetSel.addEventListener('change', () => {
   scene = parseScene(PRESETS[presetSel.value]);
-  draw = buildScene(scene);
+  draw = buildScene(scene, assets);
   selected = 0;
   history.replaceState(null, '', `#scene=${toB64(JSON.stringify(scene))}`);
   renderEditor();
@@ -100,11 +104,89 @@ presetSel.addEventListener('change', () => {
 
 $<HTMLButtonElement>('#add-layer').addEventListener('click', () => {
   commit((s) => {
-    s.layers.push({ element: addSel.value, settings: {}, opacity: 1, blend: 'normal', visible: true } as LayerFile);
+    const asset = addSel.value === 'photo' && assets.picture ? 'picture' : undefined;
+    s.layers.push({
+      element: addSel.value,
+      ...(asset ? { asset } : {}),
+      settings: {},
+      opacity: 1,
+      blend: 'normal',
+      visible: true,
+    } as LayerFile);
   });
   selected = scene.layers.length - 1;
   renderEditor();
 });
+
+// ---- Picture ------------------------------------------------------------
+
+const pictureInput = $<HTMLInputElement>('#picture');
+const suggestionsEl = $<HTMLElement>('#suggestions');
+
+/** Decodes a picture and shrinks it, so sampling stays fast. */
+async function decode(file: File): Promise<ImageLike> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 360 / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas2d = new OffscreenCanvas(w, h);
+  const ctx = canvas2d.getContext('2d');
+  if (!ctx) throw new Error('2D canvas is not available');
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  return ctx.getImageData(0, 0, w, h);
+}
+
+pictureInput.addEventListener('change', async () => {
+  const file = pictureInput.files?.[0];
+  if (!file) return;
+  try {
+    status.textContent = 'Loading picture...';
+    assets.picture = await decode(file);
+    draw = buildScene(scene, assets);
+    status.textContent = `Loaded ${file.name}.`;
+    renderSuggestions();
+  } catch (error) {
+    status.textContent = `Could not load that picture: ${(error as Error).message}`;
+  }
+});
+
+function renderSuggestions(): void {
+  suggestionsEl.replaceChildren();
+  const picture = assets.picture;
+  if (!picture) return;
+
+  const addPhoto = document.createElement('button');
+  addPhoto.type = 'button';
+  addPhoto.textContent = 'Add as photo layer';
+  addPhoto.addEventListener('click', () => {
+    commit((s) => {
+      s.layers.push({ element: 'photo', asset: 'picture', settings: {}, opacity: 1, blend: 'normal', visible: true });
+    });
+    selected = scene.layers.length - 1;
+    renderEditor();
+  });
+  suggestionsEl.append(addPhoto);
+
+  for (const hint of suggestLayers(picture)) {
+    const row = document.createElement('div');
+    row.className = 'suggestion';
+    const text = document.createElement('p');
+    text.textContent = `${getElementDef(hint.element).name}: ${hint.reason}`;
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.textContent = `Add ${getElementDef(hint.element).name}`;
+    add.addEventListener('click', () => {
+      commit((s) => {
+        s.layers.push({ element: hint.element, settings: {}, opacity: 1, blend: 'normal', visible: true });
+      });
+      selected = scene.layers.length - 1;
+      renderEditor();
+    });
+    row.append(text, add);
+    suggestionsEl.append(row);
+  }
+}
 
 $<HTMLButtonElement>('#share').addEventListener('click', async () => {
   try {

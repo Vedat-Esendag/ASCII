@@ -1,5 +1,6 @@
 import { aurora } from './aurora';
 import { moon } from './moon';
+import { photo } from './photo';
 import { snow } from './snow';
 import { starfield } from './starfield';
 import { color, defineElement, num, type Settings } from './registry';
@@ -66,6 +67,30 @@ export const auroraDef = defineElement({
       intensity: n(s, 'intensity'),
       depth: n(s, 'depth'),
     }),
+});
+
+export const photoDef = defineElement({
+  id: 'photo',
+  name: 'Photo',
+  settings: {
+    contrast: num('Contrast', 1, 0.2, 3, 0.05),
+    alive: num('Shimmer', 0.4, 0, 1, 0.05),
+    colorMix: num('Photo colors', 1, 0, 1, 0.05),
+    tint: color('Tint', '#ffffff'),
+    depth: num('Depth', 0.5, 0, 1),
+  },
+  create: (s, ctx) => {
+    const name = ctx.layerAsset;
+    const image = name !== undefined ? ctx.assets[name] : undefined;
+    if (!image) return () => {}; // no image supplied: the layer draws nothing
+    return photo(image, {
+      contrast: n(s, 'contrast'),
+      alive: n(s, 'alive'),
+      colorMix: n(s, 'colorMix'),
+      tint: c(s, 'tint'),
+      depth: n(s, 'depth'),
+    });
+  },
 });
 
 export const moonDef = defineElement({

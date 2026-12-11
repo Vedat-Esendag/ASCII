@@ -12,6 +12,8 @@ export interface ClockOptions {
 export interface Tick {
   /** Scene time in seconds. Always a whole number of steps. */
   time: number;
+  /** Optional audio loudness, 0..1, supplied by the composer when a song plays. */
+  level?: number;
   /** Seconds per step (1 / fps). Constant. */
   dt: number;
   /** Step counter, starting at 0. */

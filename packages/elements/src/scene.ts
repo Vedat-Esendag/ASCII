@@ -1,11 +1,14 @@
 import { CharGrid, type Tick } from '@ascii-scene-studio/engine';
 import { getElementDef, resolveSettings, type Settings } from './registry';
+import type { ImageLike } from './registry';
 import type { Element } from './util';
 
 export type Blend = 'normal' | 'add';
 
 export interface LayerFile {
   element: string;
+  /** Name of an image the host supplies, for elements such as `photo`. */
+  asset?: string;
   settings: Settings;
   opacity: number;
   blend: Blend;
@@ -56,9 +59,11 @@ function parseLayer(raw: unknown, index: number): LayerFile {
   const visible = raw.visible ?? true;
   if (typeof visible !== 'boolean') throw new Error(`${where}: visible must be true or false`);
   if (raw.settings !== undefined && !isObject(raw.settings)) throw new Error(`${where}: settings must be an object`);
+  if (raw.asset !== undefined && typeof raw.asset !== 'string') throw new Error(`${where}: asset must be a name`);
 
   return {
     element: raw.element,
+    ...(typeof raw.asset === 'string' ? { asset: raw.asset } : {}),
     settings: resolveSettings(def, (raw.settings ?? {}) as Settings),
     opacity,
     blend,
@@ -66,12 +71,15 @@ function parseLayer(raw: unknown, index: number): LayerFile {
   };
 }
 
-/** Turns a parsed scene into one drawable element. Hidden layers are dropped. */
-export function buildScene(file: SceneFile): Element {
+/**
+ * Turns a parsed scene into one drawable element. Hidden layers are dropped.
+ * `assets` maps the names used by `asset` fields to images.
+ */
+export function buildScene(file: SceneFile, assets: Record<string, ImageLike> = {}): Element {
   const layers = file.layers
     .filter((l) => l.visible && l.opacity > 0)
     .map((l) => ({
-      draw: getElementDef(l.element).create(l.settings),
+      draw: getElementDef(l.element).create(l.settings, { assets, layerAsset: l.asset }),
       opacity: l.opacity,
       blend: l.blend,
     }));
