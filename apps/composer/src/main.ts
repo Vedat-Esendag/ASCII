@@ -300,6 +300,19 @@ function renderSuggestions(): void {
   });
   suggestionsEl.append(addPhoto);
 
+  const convert = document.createElement('button');
+  convert.type = 'button';
+  convert.textContent = 'Convert to ASCII';
+  convert.addEventListener('click', () => {
+    // The picture is the starting point: a fresh stack with just the converter on it.
+    commit((s) => {
+      s.layers = [{ element: 'ascii-image', asset: 'picture', settings: {}, opacity: 1, blend: 'normal', visible: true }];
+    });
+    selected = scene.layers.length - 1;
+    renderEditor();
+  });
+  suggestionsEl.append(convert);
+
   for (const hint of suggestLayers(picture)) {
     const row = document.createElement('div');
     row.className = 'suggestion';
@@ -429,6 +442,25 @@ function renderSettings(): void {
   for (const [key, spec] of Object.entries(def.settings)) {
     if (spec.kind === 'number') {
       settingsEl.append(numberControl(spec, values[key] as number, (v) => update(key, v)));
+    } else if (spec.kind === 'choice') {
+      const sel = document.createElement('select');
+      for (const option of spec.options) sel.add(new Option(option, option));
+      sel.value = String(values[key]);
+      sel.addEventListener('change', () => update(key, sel.value));
+      settingsEl.append(field(spec.label, sel));
+    } else if (spec.kind === 'toggle') {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = values[key] === 1;
+      box.addEventListener('change', () => update(key, box.checked ? 1 : 0));
+      settingsEl.append(field(spec.label, box));
+    } else if (spec.kind === 'text') {
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.maxLength = spec.maxLength;
+      box.value = String(values[key]);
+      box.addEventListener('input', () => update(key, box.value));
+      settingsEl.append(field(spec.label, box));
     } else {
       const input = document.createElement('input');
       input.type = 'color';

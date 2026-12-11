@@ -18,7 +18,7 @@ export interface PhotoOptions {
 // Light to dark, so bright parts of the photo get the heavier characters.
 const RAMP = ' ·.:-~=+*';
 
-interface Sample {
+export interface Sample {
   cols: number;
   rows: number;
   /** Per cell: 1 when the photo covers it, 0 when it's outside the fitted picture. */
@@ -34,7 +34,7 @@ interface Sample {
  * stretched. Cells are about twice as tall as they are wide, so the fit uses
  * that ratio. Each cell averages a few pixels inside its area.
  */
-function sample(image: ImageLike, cols: number, rows: number, contrast: number): Sample {
+export function sample(image: ImageLike, cols: number, rows: number, contrast: number): Sample {
   const n = cols * rows;
   const out: Sample = {
     cols,
