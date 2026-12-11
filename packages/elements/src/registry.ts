@@ -31,6 +31,11 @@ export interface ImageLike {
   width: number;
   height: number;
   data: Uint8ClampedArray | Uint8Array | number[];
+  /**
+   * Set this when the pixels change (a video or webcam frame). Photo layers
+   * resample when it changes. Leave it out for a still picture.
+   */
+  version?: number;
 }
 
 /** Describes an element: what it's called, what it can be tuned by, and how to build it. */

@@ -13,6 +13,8 @@ export interface ExportOptions {
   duration?: number;
   /** Video bitrate in bits per second. Default 8 Mbps. */
   bitrate?: number;
+  /** Runs before each frame, with that frame's time. Use it to seek a video source. */
+  beforeFrame?: (time: number) => Promise<void> | void;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -60,7 +62,9 @@ export async function exportMp4(options: ExportOptions): Promise<Blob> {
     const frameDuration = 1_000_000 / fps; // microseconds
     for (let i = 0; i < total; i++) {
       if (failure) throw failure;
-      renderer.render(options.draw, tickFor(i, fps));
+      const tick = tickFor(i, fps);
+      await options.beforeFrame?.(tick.time);
+      renderer.render(options.draw, tick);
       const frame = new VideoFrame(renderer.canvas as unknown as CanvasImageSource, {
         timestamp: i * frameDuration,
         duration: frameDuration,

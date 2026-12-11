@@ -125,12 +125,21 @@ export function photo(image: ImageLike, options: PhotoOptions = {}): Element {
   const depth = options.depth ?? 0.5;
 
   let cache: Sample | null = null;
+  let cacheVersion: number | undefined;
 
   return (grid: CharGrid, tick: Tick): void => {
-    if (!cache || cache.cols !== grid.cols || cache.rows !== grid.rows) {
-      cache = sample(image, grid.cols, grid.rows, contrast);
+    // Resample when the grid size changes, or when a live source has a new frame.
+    const stale =
+      !cache ||
+      cache.cols !== grid.cols ||
+      cache.rows !== grid.rows ||
+      (image.version !== undefined && image.version !== cacheVersion);
+    let s = cache;
+    if (stale || !s) {
+      s = sample(image, grid.cols, grid.rows, contrast);
+      cache = s;
+      cacheVersion = image.version;
     }
-    const s = cache;
     const t = tick.time;
     // Loud passages make the picture shimmer more and glow brighter.
     const level = tick.level ?? 0;

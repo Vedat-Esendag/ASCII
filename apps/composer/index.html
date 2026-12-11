@@ -45,6 +45,20 @@
       <p class="hint">Your picture stays in this browser. It isn't saved in share links.</p>
       <input id="picture" type="file" accept="image/*" aria-label="Load a picture" />
       <div id="suggestions"></div>
+      <h2>Live source</h2>
+      <p class="hint">A video or your webcam becomes the picture. Nothing is recorded or sent. The camera starts only when you press its button.</p>
+      <input id="video" type="file" accept="video/*" aria-label="Load a video" />
+      <div class="row">
+        <button id="live-play" type="button" disabled>Play</button>
+        <label><input id="live-loop" type="checkbox" checked /> Loop</label>
+      </div>
+      <div class="row">
+        <button id="webcam" type="button">Use webcam</button>
+        <button id="webcam-stop" type="button" hidden>Stop camera</button>
+        <label><input id="mirror" type="checkbox" checked /> Mirror</label>
+      </div>
+      <p id="live-status" class="hint" aria-live="polite"></p>
+      <video id="live" muted playsinline hidden></video>
       <h2>Song</h2>
       <p class="hint">Your song stays in this browser. Its loudness makes the scene pulse.</p>
       <input id="song" type="file" accept="audio/*" aria-label="Load a song" />
