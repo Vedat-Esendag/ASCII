@@ -27,7 +27,7 @@ export function starfield({
       const y = Math.floor(rnd(i + 1000) * grid.rows);
       const speed = (0.5 + rnd(i + 2000) * 2.5) * twinkle;
       const wave = 0.5 + 0.5 * Math.sin(tick.time * speed + i * 1.7);
-      const ch = wave > 0.85 ? '+' : '.';
+      const ch = wave > 0.85 ? '+' : '·';
       grid.set(x, y, ch, c, 0.2 + 0.6 * wave, depth);
     }
   };

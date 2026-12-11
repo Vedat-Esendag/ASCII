@@ -15,14 +15,15 @@ export interface MoonOptions {
 }
 
 /**
- * A moon: a filled disc with a soft halo. Cells are about twice as tall as they
- * are wide, so horizontal distances are scaled to keep the disc round.
+ * A moon built from shade blocks: a solid disc, a softer rim, then a halo that
+ * fades out. Block characters tile without gaps, so the edge looks round. Cells
+ * are about twice as tall as wide, so horizontal distances are scaled.
  */
 export function moon({
   x = 0.8,
   y = 0.18,
   radius = 0.07,
-  color = hex('#fff4d6'),
+  color = hex('#d8cfb4'),
   depth = 0.7,
 }: MoonOptions = {}) {
   const c: RGB = typeof color === 'string' ? hex(color) : color;
@@ -31,21 +32,24 @@ export function moon({
     const cx = x * grid.cols;
     const cy = y * grid.rows;
     const r = radius * grid.rows;
-    const reach = Math.ceil(r * 1.8);
+    const reach = Math.ceil(r * 1.35);
 
     for (let py = Math.floor(cy - reach); py <= Math.ceil(cy + reach); py++) {
       for (let px = Math.floor(cx - reach * 2); px <= Math.ceil(cx + reach * 2); px++) {
         const dx = (px + 0.5 - cx) * 0.5;
         const dy = py + 0.5 - cy;
         const d = Math.hypot(dx, dy) / r;
-        if (d >= 1.8) continue;
+        if (d >= 1.35) continue;
 
-        if (d < 1) {
-          const crater = noise2(px * 0.6, py * 0.6) > 0.62;
-          grid.set(px, py, crater ? '%' : '@', c, 1, depth);
-        } else {
-          const glow = (1.8 - d) / 0.8;
-          grid.set(px, py, '.', c, 0.35 * glow * glow, depth + 0.05);
+        if (d < 0.9) {
+          // Faint maria: a few darker patches on the disc.
+          const patch = noise2(px * 0.5, py * 0.5) > 0.72;
+          grid.set(px, py, patch ? '▓' : '█', c, patch ? 0.45 : 0.6, depth);
+        } else if (d < 1) {
+          grid.set(px, py, '▓', c, 0.5, depth);
+        } else if (d < 1.35) {
+          // A thin, faint ring. The render's glow pass supplies the rest of the halo.
+          grid.set(px, py, '▒', c, 0.22 * (1.35 - d) / 0.35, depth + 0.05);
         }
       }
     }

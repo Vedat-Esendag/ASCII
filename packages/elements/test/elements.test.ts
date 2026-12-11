@@ -55,7 +55,7 @@ describe('elements', () => {
     const g = new CharGrid(80, 40);
     moon({ x: 0.5, y: 0.5, radius: 0.1 })(g, tick(0));
     const center = g.get(40, 20)!;
-    expect(['@', '%']).toContain(center.char);
+    expect(['█', '▓']).toContain(center.char);
   });
 
   it('nearer layers cover farther ones', () => {

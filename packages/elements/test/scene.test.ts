@@ -16,7 +16,7 @@ describe('registry', () => {
   });
 
   it('fills in defaults for missing settings', () => {
-    expect(resolveSettings(getElementDef('moon'))).toMatchObject({ x: 0.8, color: '#fff4d6' });
+    expect(resolveSettings(getElementDef('moon'))).toMatchObject({ x: 0.8, color: '#d8cfb4' });
   });
 
   it('rejects unknown settings and bad colors', () => {

@@ -54,7 +54,7 @@ export const auroraDef = defineElement({
     colorB: color('High color', '#9d7bff'),
     height: num('Height', 0.5, 0, 1),
     speed: num('Speed', 1, 0, 4, 0.05),
-    intensity: num('Brightness', 1, 0, 3, 0.05),
+    intensity: num('Brightness', 1.6, 0, 3, 0.05),
     depth: num('Depth', 0.8, 0, 1),
   },
   create: (s) =>
@@ -75,7 +75,7 @@ export const moonDef = defineElement({
     x: num('Horizontal position', 0.8, 0, 1),
     y: num('Vertical position', 0.18, 0, 1),
     radius: num('Size', 0.07, 0.01, 0.4),
-    color: color('Color', '#fff4d6'),
+    color: color('Color', '#d8cfb4'),
     depth: num('Depth', 0.7, 0, 1),
   },
   create: (s) =>
