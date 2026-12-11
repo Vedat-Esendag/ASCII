@@ -247,3 +247,32 @@ kbd {
     display: none;
   }
 }
+
+#editor .hint {
+  color: var(--dim);
+  font-size: 11px;
+  margin: 4px 0;
+}
+
+#suggestions .suggestion {
+  border-top: 1px solid rgb(127 227 255 / 12%);
+  padding-top: 6px;
+  margin-top: 6px;
+}
+
+#suggestions p {
+  margin: 0 0 4px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+#suggestions button {
+  font: inherit;
+  color: var(--fg);
+  background: rgb(127 227 255 / 8%);
+  border: 1px solid rgb(127 227 255 / 22%);
+  border-radius: 4px;
+  padding: 3px 6px;
+  margin: 4px 4px 0 0;
+  cursor: pointer;
+}
