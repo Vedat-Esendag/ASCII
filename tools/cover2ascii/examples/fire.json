@@ -1,0 +1,53 @@
+{
+ "effects": [
+  {
+   "type": "flow",
+   "in": {
+    "rect": [
+     0.1,
+     0.1,
+     0.9,
+     0.6
+    ],
+    "feather": 0.06
+   },
+   "amp": 0.02,
+   "scale": 7,
+   "speed": 4,
+   "ystretch": 1.6
+  },
+  {
+   "type": "flicker",
+   "in": {
+    "rect": [
+     0.1,
+     0.15,
+     0.9,
+     0.6
+    ],
+    "feather": 0.05
+   },
+   "amp": 0.9,
+   "speed": 11
+  },
+  {
+   "type": "particles",
+   "rect": [
+    0.1,
+    0.0,
+    0.9,
+    0.6
+   ],
+   "count": 70,
+   "motion": "rise",
+   "speed": 2,
+   "size": 0.0035,
+   "color": [
+    1,
+    0.6,
+    0.2
+   ],
+   "brightness": 1.5
+  }
+ ]
+}

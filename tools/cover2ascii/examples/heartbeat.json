@@ -1,0 +1,40 @@
+{
+ "effects": [
+  {
+   "type": "transform",
+   "in": {
+    "ellipse": [
+     0.5,
+     0.45,
+     0.22,
+     0.26
+    ],
+    "feather": 0.1
+   },
+   "pivot": [
+    0.5,
+    0.45
+   ],
+   "scale": {
+    "amp": 0.1,
+    "freq": 2,
+    "pulse": "beat"
+   }
+  },
+  {
+   "type": "glow",
+   "in": {
+    "ellipse": [
+     0.5,
+     0.45,
+     0.2,
+     0.24
+    ],
+    "feather": 0.08
+   },
+   "amp": 0.6,
+   "freq": 2,
+   "pulse": "beat"
+  }
+ ]
+}
