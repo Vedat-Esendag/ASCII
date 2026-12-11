@@ -6,6 +6,7 @@ import {
   OfflineRenderer,
   type DrawScene,
 } from '@ascii-scene-studio/engine';
+import { FrameSource } from './sources';
 import {
   buildScene,
   getElementDef,
@@ -413,7 +414,13 @@ renderHud();
 
 window.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+  if (
+    event.target instanceof HTMLInputElement ||
+    event.target instanceof HTMLSelectElement ||
+    event.target instanceof HTMLButtonElement
+  ) {
+    return;
+  }
   switch (event.key.toLowerCase()) {
     case 'g':
       glowBase = glowBase > 0 ? 0 : 1.6;
@@ -447,6 +454,116 @@ window.addEventListener('keydown', (event) => {
 });
 
 stage.start();
+
+// ---- Live source (video file or webcam) -------------------------------
+
+const liveVideo = $<HTMLVideoElement>('#live');
+const videoInput = $<HTMLInputElement>('#video');
+const livePlay = $<HTMLButtonElement>('#live-play');
+const liveLoop = $<HTMLInputElement>('#live-loop');
+const mirrorBox = $<HTMLInputElement>('#mirror');
+const webcamBtn = $<HTMLButtonElement>('#webcam');
+const webcamStop = $<HTMLButtonElement>('#webcam-stop');
+const liveStatus = $<HTMLElement>('#live-status');
+
+let live: FrameSource | null = null;
+let liveStream: MediaStream | null = null;
+let liveUrl: string | null = null;
+
+/** Makes the live picture the scene's picture, and captures frames as they play. */
+function useLive(): void {
+  live ??= new FrameSource(liveVideo, () => mirrorBox.checked);
+  if (assets.picture !== live.image) {
+    assets.picture = live.image;
+    draw = buildScene(scene, assets);
+    renderSuggestions();
+    // Show the live picture straight away, unless a photo layer already does.
+    if (!scene.layers.some((layer) => layer.element === 'photo' && layer.asset === 'picture')) {
+      commit((sc) => {
+        sc.layers.push({ element: 'photo', asset: 'picture', settings: {}, opacity: 1, blend: 'normal', visible: true });
+      });
+      selected = scene.layers.length - 1;
+      renderEditor();
+    }
+  }
+}
+
+stage.onStep(() => {
+  live?.capture();
+});
+
+videoInput.addEventListener('change', () => {
+  const file = videoInput.files?.[0];
+  if (!file) return;
+  stopWebcam();
+  if (liveUrl) URL.revokeObjectURL(liveUrl);
+  liveUrl = URL.createObjectURL(file);
+  liveVideo.srcObject = null;
+  liveVideo.src = liveUrl;
+  liveVideo.loop = liveLoop.checked;
+  liveVideo.muted = true; // the song player has the sound
+  livePlay.disabled = false;
+  livePlay.textContent = 'Play';
+  useLive();
+  liveStatus.textContent = 'Video: ' + file.name + '. Press play.';
+});
+
+livePlay.addEventListener('click', () => {
+  if (liveVideo.paused) {
+    void liveVideo.play();
+    livePlay.textContent = 'Pause';
+  } else {
+    liveVideo.pause();
+    livePlay.textContent = 'Play';
+  }
+});
+
+liveLoop.addEventListener('change', () => {
+  liveVideo.loop = liveLoop.checked;
+});
+
+function stopWebcam(): void {
+  liveStream?.getTracks().forEach((track) => track.stop());
+  liveStream = null;
+  liveVideo.srcObject = null;
+  webcamStop.hidden = true;
+  webcamBtn.disabled = false;
+}
+
+webcamBtn.addEventListener('click', async () => {
+  try {
+    liveStatus.textContent = 'Asking for the camera...';
+    liveStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false,
+    });
+    liveUrl = null;
+    liveVideo.removeAttribute('src');
+    liveVideo.srcObject = liveStream;
+    liveVideo.muted = true;
+    await liveVideo.play();
+    useLive();
+    webcamBtn.disabled = true;
+    webcamStop.hidden = false;
+    livePlay.disabled = true;
+    liveStatus.textContent = 'Camera on. Nothing is recorded or sent.';
+  } catch (error) {
+    stopWebcam();
+    liveStatus.textContent = 'Could not start the camera: ' + (error as Error).message;
+  }
+});
+
+webcamStop.addEventListener('click', () => {
+  stopWebcam();
+  livePlay.disabled = liveUrl === null;
+  liveStatus.textContent = 'Camera off.';
+});
+
+/** For exports from a video file: each frame is taken at its own time in the video. */
+function exportBeforeFrame(): ((time: number) => Promise<void>) | undefined {
+  const source = live;
+  return source?.isFile ? (time) => source.seek(time) : undefined;
+}
 
 // ---- Export -------------------------------------------------------------
 
@@ -494,6 +611,7 @@ $<HTMLButtonElement>('#export-mp4').addEventListener('click', () =>
   runExport('MP4', async (set) => {
     const blob = await exportMp4({
       draw: (g, t) => draw(g, t),
+      beforeFrame: exportBeforeFrame(),
       duration: 10,
       onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
     });
@@ -506,6 +624,7 @@ $<HTMLButtonElement>('#export-gif').addEventListener('click', () =>
   runExport('GIF', async (set) => {
     const blob = await exportGif({
       draw: (g, t) => draw(g, t),
+      beforeFrame: exportBeforeFrame(),
       onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
     });
     download(blob, 'ascii-scene.gif');

@@ -11,6 +11,8 @@ export interface GifOptions {
   fps?: number;
   /** Seconds. Default 5. */
   duration?: number;
+  /** Runs before each frame, with that frame's time. Use it to seek a video source. */
+  beforeFrame?: (time: number) => Promise<void> | void;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -24,7 +26,9 @@ export async function exportGif(options: GifOptions): Promise<Blob> {
   const gif = GIFEncoder();
   try {
     for (let i = 0; i < total; i++) {
-      renderer.render(options.draw, tickFor(i, fps));
+      const tick = tickFor(i, fps);
+      await options.beforeFrame?.(tick.time);
+      renderer.render(options.draw, tick);
       const rgba = renderer.pixels();
       const palette = quantize(rgba, 256);
       const index = applyPalette(rgba, palette);
