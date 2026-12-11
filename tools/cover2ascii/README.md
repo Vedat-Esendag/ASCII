@@ -2,6 +2,8 @@
 
 Turns a square image (an album cover, a poster, a photo) into a looping,
 animated ASCII clip for vertical video: 1080x1920 MP4, plus an optional GIF.
+A motion spec makes the image itself come alive: a heart beats, a record
+spins, fire flickers and throws embers, clouds drift, a figure breathes.
 
 The look: coloured, light, fine characters on black. Edge-aware glyphs
 (`/ \ | -`) trace outlines, a small ramp of light glyphs (` .·:;!+*`) fills
@@ -18,9 +20,31 @@ python3 tools/cover2ascii/cover2ascii.py cover.png out.mp4 \
   --title "Album name" --subtitle "Artist · 2007" --gif out.gif
 ```
 
-Options: `--seconds` (loop length, default 6), `--fps` (30), `--font-size`
+Add `--motion spec.json` to bring the image to life (see below).
+
+Options: `--seconds` (loop length, default 8), `--fps` (30), `--font-size`
 (13, smaller is finer), `--glow` (0.2), `--seed`, and `--still frame.png` to
 write a single preview frame instead of a video.
+
+`--light` and `--wave` set the drifting light band and the gentle wave.
+
+## Motion specs
+
+A spec is JSON: `{"effects": [...]}`, with optional `"crop"` and `"fill"`.
+Coordinates are 0..1 from the top left. Each effect works inside a region,
+`{"ellipse": [cx, cy, rx, ry]}` or `{"rect": [x0, y0, x1, y1]}`, with a soft
+`"feather"` edge and optional `"exclude"` regions. Every effect loops.
+
+| effect | what it does |
+| --- | --- |
+| `transform` | scale (`"pulse": "beat"` for a heartbeat), rotate, `spin` (turns per loop), translate (`orbit` for a float) |
+| `flow` | looping noise warp: water, clouds, fire, breathing; `bias` adds drift |
+| `pin` | puts original pixels back on top, e.g. a sticker over a spinning disc |
+| `glow`, `flicker` | brightness pulse, irregular fire or candle light |
+| `sweep` | a band of light moving across (a gleam) |
+| `particles` | soft dots that `rise`, `fall`, `float` or `twinkle` |
+
+Examples are in `examples/`: `heartbeat.json`, `spinning-record.json`, `fire.json`.
 
 Near-uniform images (such as an all-black cover) become a sparse field of
 slowly shimmering dust instead of noise.

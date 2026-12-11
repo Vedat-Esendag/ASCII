@@ -12,12 +12,17 @@ optional GIF. Needs numpy, Pillow and ffmpeg.
     python3 cover2ascii.py cover.png out.mp4 --title "ALBUM" --subtitle "ARTIST · 2007" --gif out.gif
 """
 import argparse
+import json
+import os
 import math
 import subprocess
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from motion import Motion  # noqa: E402
 
 FONT = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Light.ttf"
 FONT_TITLE = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraLight.ttf"
@@ -67,12 +72,16 @@ def main():
     ap.add_argument("--gif")
     ap.add_argument("--title", default="")
     ap.add_argument("--subtitle", default="")
-    ap.add_argument("--seconds", type=float, default=6.0)
+    ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--font-size", type=int, default=13)
     ap.add_argument("--still", help="write one frame PNG here and exit")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--still-t", type=float, default=0.42)
     ap.add_argument("--glow", type=float, default=0.2)
+    ap.add_argument("--motion", help="JSON motion spec (see motion.py)")
+    ap.add_argument("--light", type=float, default=0.22, help="drifting light band strength")
+    ap.add_argument("--wave", type=float, default=0.45, help="gentle wave amplitude, in cells")
     a = ap.parse_args()
 
     W, H = 1080, 1920
@@ -87,29 +96,53 @@ def main():
 
     # ---------- source analysis ----------
     S = 600
-    src = Image.open(a.src).convert("RGB").resize((S, S), Image.LANCZOS)
+    spec = {}
+    if a.motion:
+        with open(a.motion) as fh:
+            spec = json.load(fh)
+    src = Image.open(a.src).convert("RGB")
+    if spec.get("crop"):
+        x0, y0, x1, y1 = spec["crop"]
+        w0, h0 = src.size
+        src = src.crop((int(x0 * w0), int(y0 * h0), int(x1 * w0), int(y1 * h0)))
+    src = src.resize((S, S), Image.LANCZOS)
+    base = np.asarray(src, np.float32) / 255.0
+    motion = Motion(spec.get("effects", []), S, seed=a.seed, fills=spec.get("fill"))
+    base_moving = motion.prepare(base)
     blur_r = max(1.0, S / cols * 0.45)
-    rgb = np.asarray(src.filter(ImageFilter.GaussianBlur(blur_r)), np.float32) / 255.0
-    lum = 0.55 * (rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)) + 0.45 * rgb.max(-1)
-    lo, hi = np.percentile(lum, 1), np.percentile(lum, 99.5)
-    flat = (hi - lo) < 0.06  # near-uniform cover (e.g. a black square)
-    if flat:
-        lumn = np.full_like(lum, 0.18)
-    else:
-        lumn = np.clip((lum - lo) / (hi - lo), 0, 1)
-    # gradients for edge glyphs (on a slightly softer copy)
-    soft = np.asarray(
-        Image.fromarray((lumn * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur_r * 1.6)),
-        np.float32) / 255.0
-    gx = np.zeros_like(soft)
-    gy = np.zeros_like(soft)
-    gx[:, 1:-1] = soft[:, 2:] - soft[:, :-2]
-    gy[1:-1, :] = soft[2:, :] - soft[:-2, :]
-    gmag = np.hypot(gx, gy)
-    gthr = max(np.percentile(gmag, 88), 0.02)
+    lum_w = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
-    # vivid colour: keep hue, lift value so glyphs read on black
-    hsv = np.array(Image.fromarray((rgb * 255).astype(np.uint8)).convert("HSV"), np.float32) / 255.0
+    def blur(arr, r):
+        im = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8))
+        return np.asarray(im.filter(ImageFilter.GaussianBlur(r)), np.float32) / 255.0
+
+    def presence(rgb):
+        return 0.55 * (rgb @ lum_w) + 0.45 * rgb.max(-1)
+
+    lum0 = presence(blur(base, blur_r))
+    lo, hi = np.percentile(lum0, 1), np.percentile(lum0, 99.5)
+    flat = (hi - lo) < 0.06  # near-uniform cover (e.g. a black square)
+
+    def analyze(img):
+        """img float (S,S,3), may exceed 1 where lights add. Returns lumn, hsv, gx, gy."""
+        rgb = blur(img, blur_r)
+        extra = blur(np.clip(img - 1, 0, 1), blur_r)  # light above white
+        lum = presence(rgb) + presence(extra)
+        if flat:
+            lumn = np.clip(0.18 + (lum - lo) * 4, 0, 1)
+        else:
+            lumn = np.clip((lum - lo) / (hi - lo), 0, 1)
+        soft = blur(lumn[..., None].repeat(3, -1), blur_r * 1.6)[..., 0]
+        gx = np.zeros_like(soft)
+        gy = np.zeros_like(soft)
+        gx[:, 1:-1] = soft[:, 2:] - soft[:, :-2]
+        gy[1:-1, :] = soft[2:, :] - soft[:-2, :]
+        hsv = np.array(Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).convert("HSV"),
+                       np.float32) / 255.0
+        return lumn, hsv, gx, gy
+
+    lumn0, _, gx0, gy0 = analyze(base)
+    gthr = max(np.percentile(np.hypot(gx0, gy0), 88), 0.02)
 
     rng = np.random.default_rng(a.seed)
     nf = int(round(a.seconds * a.fps))
@@ -167,8 +200,9 @@ def main():
     def frame(fi):
         t = fi / nf
         tau = 2 * math.pi * t
+        lumn, hsv, gx, gy = analyze(motion.apply(base_moving, t))
         # gentle wave displacement (in source px)
-        amp = S / cols * 0.45
+        amp = S / cols * a.wave
         dx = amp * np.sin(2 * math.pi * CY / S * 2.0 + tau)
         dy = amp * 0.6 * np.sin(2 * math.pi * CX / S * 1.5 + tau + 1.3)
         sx, sy = CX + dx, CY + dy
@@ -182,10 +216,10 @@ def main():
         # drifting diagonal light band, off-screen at loop ends
         diag = (CX + CY) / (2 * S)
         p = -0.35 + 1.7 * t
-        light = 0.22 * np.exp(-((diag - p) / 0.11) ** 2)
+        light = a.light * np.exp(-((diag - p) / 0.11) ** 2)
         # shimmer
         shim = 0.07 * np.sin(2 * math.pi * (phase + 2 * t))
-        if flat:
+        if flat and not motion.effects:
             # black square: sparse slow dust
             L = 0.10 + 0.25 * (sparkle > 0.82) * (0.5 + 0.5 * np.sin(2 * math.pi * (phase + t)))
             Ss = Ss * 0
@@ -239,7 +273,7 @@ def main():
         return (np.clip(out, 0, 1) * 255).astype(np.uint8)
 
     if a.still:
-        Image.fromarray(frame(int(nf * 0.42))).save(a.still)
+        Image.fromarray(frame(int(nf * a.still_t) % nf)).save(a.still)
         return
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",

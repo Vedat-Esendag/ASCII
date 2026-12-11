@@ -1,0 +1,41 @@
+{
+ "effects": [
+  {
+   "type": "transform",
+   "in": {
+    "ellipse": [
+     0.5,
+     0.5,
+     0.48,
+     0.48
+    ],
+    "feather": 0.005
+   },
+   "pivot": [
+    0.5,
+    0.5
+   ],
+   "spin": 1
+  },
+  {
+   "type": "sweep",
+   "in": {
+    "ellipse": [
+     0.5,
+     0.5,
+     0.48,
+     0.48
+    ]
+   },
+   "angle": -30,
+   "width": 0.08,
+   "strength": 0.4,
+   "color": [
+    0.8,
+    0.85,
+    1
+   ],
+   "freq": 1
+  }
+ ]
+}
