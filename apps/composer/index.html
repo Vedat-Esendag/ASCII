@@ -58,6 +58,23 @@
     </section>
     <aside id="editor" aria-label="Scene editor">
       <label class="row">
+        <span>Theme</span>
+        <select id="theme" aria-label="Theme"></select>
+      </label>
+      <label class="row">
+        <span>Characters</span>
+        <select id="charset" aria-label="Character set"></select>
+      </label>
+      <label class="row" id="custom-row" hidden>
+        <span>Your characters</span>
+        <input id="charset-custom" type="text" maxlength="24" placeholder=" .:-=+*#" aria-label="Your characters, from darkest to brightest" />
+      </label>
+      <label class="row">
+        <span>Background</span>
+        <input id="ground" type="color" value="#000000" aria-label="Background colour" />
+        <button id="ground-reset" type="button">Theme</button>
+      </label>
+      <label class="row">
         <span>Preset</span>
         <select id="preset"></select>
       </label>
