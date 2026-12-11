@@ -53,6 +53,7 @@ packages/elements/src/
   *.ts          starfield, snow, aurora, moon, rain, fireflies, photo
 scenes/          preset scenes (JSON)
 apps/composer/   the web page and the gallery
+tools/cover2ascii/  standalone Python tool: square image to looping ASCII clip
 ```
 
 ## License

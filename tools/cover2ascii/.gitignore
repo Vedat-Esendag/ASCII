@@ -1,0 +1,7 @@
+# Keep cover art and renders out of the repo (often copyrighted).
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mp4
+*.gif
