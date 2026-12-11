@@ -3,7 +3,6 @@ import { Charset } from '../grid/Charset';
 import { GlyphAtlas } from '../render/GlyphAtlas';
 import { Renderer } from '../render/Renderer';
 import type { Tick } from '../clock/Clock';
-import { drawCodePanel, type CodePanel } from './codePanel';
 
 /** A scene drawing function, the same shape as Stage's onDraw. */
 export type DrawScene = (grid: CharGrid, tick: Tick) => void;
@@ -39,10 +38,9 @@ export class OfflineRenderer {
   }
 
   /** Draws one frame into the canvas. */
-  render(draw: DrawScene, tick: Tick, panel?: CodePanel): void {
+  render(draw: DrawScene, tick: Tick): void {
     this.grid.clear();
     draw(this.grid, tick);
-    if (panel) drawCodePanel(this.grid, panel, tick.time);
     this.renderer.render(this.grid, this.atlas);
   }
 

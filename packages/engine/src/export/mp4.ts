@@ -1,11 +1,9 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import type { CodePanel } from './codePanel';
 import { OfflineRenderer, type DrawScene } from './offline';
 import { frameCount, tickFor } from './timing';
 
 export interface ExportOptions {
   draw: DrawScene;
-  codePanel?: CodePanel;
   /** Pixel size. Default 1080×1920 (9:16 for Shorts and TikTok). */
   width?: number;
   height?: number;
@@ -62,7 +60,7 @@ export async function exportMp4(options: ExportOptions): Promise<Blob> {
     const frameDuration = 1_000_000 / fps; // microseconds
     for (let i = 0; i < total; i++) {
       if (failure) throw failure;
-      renderer.render(options.draw, tickFor(i, fps), options.codePanel);
+      renderer.render(options.draw, tickFor(i, fps));
       const frame = new VideoFrame(renderer.canvas as unknown as CanvasImageSource, {
         timestamp: i * frameDuration,
         duration: frameDuration,

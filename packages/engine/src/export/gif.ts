@@ -1,11 +1,9 @@
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
-import type { CodePanel } from './codePanel';
 import { OfflineRenderer, type DrawScene } from './offline';
 import { frameCount, tickFor } from './timing';
 
 export interface GifOptions {
   draw: DrawScene;
-  codePanel?: CodePanel;
   /** Output size. Default 360×640, which keeps the file small. */
   width?: number;
   height?: number;
@@ -26,7 +24,7 @@ export async function exportGif(options: GifOptions): Promise<Blob> {
   const gif = GIFEncoder();
   try {
     for (let i = 0; i < total; i++) {
-      renderer.render(options.draw, tickFor(i, fps), options.codePanel);
+      renderer.render(options.draw, tickFor(i, fps));
       const rgba = renderer.pixels();
       const palette = quantize(rgba, 256);
       const index = applyPalette(rgba, palette);

@@ -100,10 +100,4 @@ describe('scene files', () => {
     expect(gHalf.get(40, 20)!.brightness).toBeCloseTo(gFull.get(40, 20)!.brightness * 0.5, 1);
   });
 
-  it('reads an optional code panel', () => {
-    const file = parseScene({ ...minimal([]), codePanel: { text: 'hi', speed: 2 } });
-    expect(file.codePanel).toEqual({ text: 'hi', speed: 2, height: 0.25 });
-    expect(() => parseScene({ ...minimal([]), codePanel: { speed: 2 } })).toThrow('"text"');
-    expect(() => parseScene({ ...minimal([]), codePanel: { text: 'x', height: 0.9 } })).toThrow('height');
-  });
 });

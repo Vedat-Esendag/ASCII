@@ -1,4 +1,4 @@
-import { RAMPS, Stage, exportGif, exportMp4, OfflineRenderer, type CodePanel, type DrawScene } from '@ascii-scene-studio/engine';
+import { RAMPS, Stage, exportGif, exportMp4, OfflineRenderer, type DrawScene } from '@ascii-scene-studio/engine';
 import { buildScene, parseScene } from '@ascii-scene-studio/elements';
 import winterNightJson from '../../../scenes/winter-night.json';
 
@@ -28,12 +28,6 @@ const stage = new Stage(canvas, {
 // The first preset scene, loaded from its JSON file.
 const scene = parseScene(winterNightJson);
 const sceneDraw: DrawScene = buildScene(scene);
-// The panel shows the scene's real JSON unless the file gives its own code.
-const codePanel: CodePanel = scene.codePanel ?? {
-  text: JSON.stringify(winterNightJson, null, 2),
-  speed: 3,
-  height: 0.25,
-};
 stage.onDraw(sceneDraw);
 
 const status = document.querySelector<HTMLElement>('#export-status');
@@ -69,7 +63,7 @@ document.querySelector<HTMLButtonElement>('#export-png')?.addEventListener('clic
   runExport('PNG', async (set) => {
     set('Rendering PNG...');
     const r = new OfflineRenderer(1080, 1920);
-    r.render(sceneDraw, { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame }, codePanel);
+    r.render(sceneDraw, { time: stage.clock.time, dt: stage.clock.dt, frame: stage.clock.frame });
     download(await r.png(), 'ascii-scene.png');
     r.dispose();
     set('PNG saved.');
@@ -80,7 +74,6 @@ document.querySelector<HTMLButtonElement>('#export-mp4')?.addEventListener('clic
   runExport('MP4', async (set) => {
     const blob = await exportMp4({
       draw: sceneDraw,
-      codePanel,
       duration: 10,
       onProgress: (done, total) => set(`Encoding MP4: ${Math.round((done / total) * 100)}%`),
     });
@@ -93,7 +86,6 @@ document.querySelector<HTMLButtonElement>('#export-gif')?.addEventListener('clic
   runExport('GIF', async (set) => {
     const blob = await exportGif({
       draw: sceneDraw,
-      codePanel,
       onProgress: (done, total) => set(`Encoding GIF: ${Math.round((done / total) * 100)}%`),
     });
     download(blob, 'ascii-scene.gif');
