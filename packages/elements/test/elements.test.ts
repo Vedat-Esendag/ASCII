@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CharGrid, Charset, type Tick } from '@ascii-scene-studio/engine';
-import { aurora, moon, snow, starfield, winterNight } from '../src/index';
+import { aurora, buildScene, moon, parseScene, snow, starfield } from '../src/index';
+import winterJson from '../../../scenes/winter-night.json';
 
 const tick = (time: number): Tick => ({ time, dt: 1 / 60, frame: Math.round(time * 60) });
 
@@ -14,7 +15,7 @@ const snapshot = (grid: CharGrid): string => Array.from(grid.cells).join(',') + 
 
 describe('elements', () => {
   it('are deterministic for the same tick', () => {
-    const scene = winterNight();
+    const scene = buildScene(parseScene(winterJson));
     const a = new CharGrid(80, 30, new Charset());
     const b = new CharGrid(80, 30, new Charset());
     scene(a, tick(3.25));
@@ -23,7 +24,7 @@ describe('elements', () => {
   });
 
   it('change over time', () => {
-    const scene = winterNight();
+    const scene = buildScene(parseScene(winterJson));
     const a = new CharGrid(80, 30);
     const b = new CharGrid(80, 30);
     scene(a, tick(1));
@@ -54,7 +55,7 @@ describe('elements', () => {
     const g = new CharGrid(80, 40);
     moon({ x: 0.5, y: 0.5, radius: 0.1 })(g, tick(0));
     const center = g.get(40, 20)!;
-    expect(['@', '%']).toContain(center.char);
+    expect(['█', '▓']).toContain(center.char);
   });
 
   it('nearer layers cover farther ones', () => {

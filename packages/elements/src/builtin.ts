@@ -1,0 +1,89 @@
+import { aurora } from './aurora';
+import { moon } from './moon';
+import { snow } from './snow';
+import { starfield } from './starfield';
+import { color, defineElement, num, type Settings } from './registry';
+
+// Settings are checked by resolveSettings before these run, so the casts are safe.
+const n = (s: Settings, key: string): number => s[key] as number;
+const c = (s: Settings, key: string): string => s[key] as string;
+
+export const starfieldDef = defineElement({
+  id: 'starfield',
+  name: 'Starfield',
+  settings: {
+    count: num('Stars', 180, 0, 1000, 1),
+    depth: num('Depth', 0.92, 0, 1),
+    twinkle: num('Twinkle speed', 1, 0, 4, 0.05),
+    color: color('Color', '#e8f4ff'),
+  },
+  create: (s) =>
+    starfield({
+      count: Math.round(n(s, 'count')),
+      depth: n(s, 'depth'),
+      twinkle: n(s, 'twinkle'),
+      color: c(s, 'color'),
+    }),
+});
+
+export const snowDef = defineElement({
+  id: 'snow',
+  name: 'Snow',
+  settings: {
+    amount: num('Flakes', 160, 0, 1000, 1),
+    wind: num('Wind', 1.5, -10, 10, 0.1),
+    speed: num('Fall speed', 4, 0, 20, 0.1),
+    depth: num('Depth', 0.05, 0, 1),
+    color: color('Color', '#f4f8ff'),
+  },
+  create: (s) =>
+    snow({
+      amount: Math.round(n(s, 'amount')),
+      wind: n(s, 'wind'),
+      speed: n(s, 'speed'),
+      depth: n(s, 'depth'),
+      color: c(s, 'color'),
+    }),
+});
+
+export const auroraDef = defineElement({
+  id: 'aurora',
+  name: 'Aurora',
+  settings: {
+    colorA: color('Low color', '#3dffb0'),
+    colorB: color('High color', '#9d7bff'),
+    height: num('Height', 0.5, 0, 1),
+    speed: num('Speed', 1, 0, 4, 0.05),
+    intensity: num('Brightness', 1.6, 0, 3, 0.05),
+    depth: num('Depth', 0.8, 0, 1),
+  },
+  create: (s) =>
+    aurora({
+      colorA: c(s, 'colorA'),
+      colorB: c(s, 'colorB'),
+      height: n(s, 'height'),
+      speed: n(s, 'speed'),
+      intensity: n(s, 'intensity'),
+      depth: n(s, 'depth'),
+    }),
+});
+
+export const moonDef = defineElement({
+  id: 'moon',
+  name: 'Moon',
+  settings: {
+    x: num('Horizontal position', 0.8, 0, 1),
+    y: num('Vertical position', 0.18, 0, 1),
+    radius: num('Size', 0.07, 0.01, 0.4),
+    color: color('Color', '#d8cfb4'),
+    depth: num('Depth', 0.7, 0, 1),
+  },
+  create: (s) =>
+    moon({
+      x: n(s, 'x'),
+      y: n(s, 'y'),
+      radius: n(s, 'radius'),
+      color: c(s, 'color'),
+      depth: n(s, 'depth'),
+    }),
+});
