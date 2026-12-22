@@ -14,18 +14,24 @@ export interface RenderSettings {
   vignette: number;
   /** How much far cells (depth 1) dim, 0..1. */
   fog: number;
+  /** Dark lines across the picture, like an old monitor, 0..1. */
+  scanlines: number;
 }
 
 export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
-  background: { r: 0.012, g: 0.014, b: 0.022 },
-  glow: 1.6,
+  background: { r: 0, g: 0, b: 0 },
+  glow: 0.5,
   glowTightness: 0.5,
-  vignette: 0.35,
+  vignette: 0,
   fog: 0,
+  scanlines: 0,
 };
 
-/** Glow is blurred at 1/2, 1/4 and 1/8 size, then added back. */
+/** Glow is blurred at three sizes, then added back. */
 const GLOW_LEVELS = 3;
+
+/** Cell height the glow was tuned at. Other sizes scale it, so an export glows like the preview. */
+const GLOW_CELL = 20;
 
 interface GlowLevel {
   a: RenderTarget;
@@ -38,7 +44,7 @@ interface GlowLevel {
  * 1. Glyph pass: one full-screen draw reads the grid from two small data
  *    textures and stamps each cell's glyph from the atlas.
  * 2. Glow: the result is downsampled and blurred at three sizes.
- * 3. Composite: background, glyphs, glow and a vignette go to the screen.
+ * 3. Composite: background, cells, glow, scanlines and a vignette go to the screen.
  *
  * Cost doesn't depend on how many cells are filled, so a full screen of
  * characters is as cheap as an empty one.
@@ -58,10 +64,13 @@ export class Renderer {
   private atlasRef: GlyphAtlas | null = null;
   private cellTexture: WebGLTexture | null = null;
   private colorTexture: WebGLTexture | null = null;
+  private fillTexture: WebGLTexture | null = null;
   private dataSize = { cols: -1, rows: -1 };
 
   private scene: RenderTarget | null = null;
   private glowLevels: GlowLevel[] = [];
+  /** How many times the glow is halved before its first blur. -1 when there are no targets. */
+  private glowShift = -1;
   private width = 0;
   private height = 0;
 
@@ -106,14 +115,29 @@ export class Renderer {
     this.canvas.height = height;
 
     this.scene?.dispose();
-    this.glowLevels.forEach((l) => (l.a.dispose(), l.b.dispose()));
     this.scene = new RenderTarget(this.gl, width, height);
+    this.dropGlow();
+  }
+
+  private dropGlow(): void {
+    this.glowLevels.forEach((l) => (l.a.dispose(), l.b.dispose()));
     this.glowLevels = [];
-    for (let i = 1; i <= GLOW_LEVELS; i++) {
-      const w = Math.max(1, Math.round(width / 2 ** i));
-      const h = Math.max(1, Math.round(height / 2 ** i));
-      this.glowLevels.push({ a: new RenderTarget(this.gl, w, h), b: new RenderTarget(this.gl, w, h) });
+    this.glowShift = -1;
+  }
+
+  /** Makes the glow targets for a cell size. Bigger cells blur at a smaller scale, so the halo grows with them. */
+  private prepareGlow(cellHeight: number): number {
+    const shift = Math.max(0, Math.round(Math.log2(cellHeight / GLOW_CELL)));
+    if (shift !== this.glowShift) {
+      this.dropGlow();
+      for (let i = 1; i <= GLOW_LEVELS; i++) {
+        const w = Math.max(1, Math.round(this.width / 2 ** (i + shift)));
+        const h = Math.max(1, Math.round(this.height / 2 ** (i + shift)));
+        this.glowLevels.push({ a: new RenderTarget(this.gl, w, h), b: new RenderTarget(this.gl, w, h) });
+      }
+      this.glowShift = shift;
     }
+    return cellHeight / GLOW_CELL / 2 ** shift;
   }
 
   /**
@@ -127,8 +151,8 @@ export class Renderer {
     };
   }
 
-  /** Draws one frame. */
-  render(grid: CharGrid, atlas: GlyphAtlas): void {
+  /** Draws one frame. `level` is the loudness of a soundtrack, 0..1: the glow swells with it. */
+  render(grid: CharGrid, atlas: GlyphAtlas, level = 0): void {
     if (!this.scene) throw new Error('Call resize() before render()');
     const gl = this.gl;
     const s = this.settings;
@@ -146,6 +170,7 @@ export class Renderer {
       .int('uAtlas', 0)
       .int('uCells', 1)
       .int('uColors', 2)
+      .int('uFills', 3)
       .vec2('uResolution', this.width, this.height)
       .vec2('uOffset', offset.x, offset.y)
       .vec2('uCellSize', atlas.cellWidth, atlas.cellHeight)
@@ -156,11 +181,13 @@ export class Renderer {
     this.bindTexture(0, this.atlasTexture);
     this.bindTexture(1, this.cellTexture);
     this.bindTexture(2, this.colorTexture);
+    this.bindTexture(3, this.fillTexture);
     this.draw();
 
     // 2. Glow
     const glowOn = s.glow > 0;
     if (glowOn) {
+      const spread = this.prepareGlow(atlas.cellHeight);
       let source: RenderTarget = this.scene;
       for (const level of this.glowLevels) {
         level.a.bind();
@@ -169,12 +196,12 @@ export class Renderer {
         this.draw();
 
         level.b.bind();
-        this.blurProgram.use().int('uSource', 0).vec2('uDirection', 1 / level.a.width, 0);
+        this.blurProgram.use().int('uSource', 0).vec2('uDirection', spread / level.a.width, 0);
         this.bindTexture(0, level.a.texture);
         this.draw();
 
         level.a.bind();
-        this.blurProgram.vec2('uDirection', 0, 1 / level.a.height);
+        this.blurProgram.vec2('uDirection', 0, spread / level.a.height);
         this.bindTexture(0, level.b.texture);
         this.draw();
 
@@ -192,24 +219,27 @@ export class Renderer {
       .int('uGlow1', 2)
       .int('uGlow2', 3)
       .vec3('uBackground', s.background.r, s.background.g, s.background.b)
-      .float('uGlow', glowOn ? s.glow : 0)
+      .float('uGlow', glowOn ? s.glow * (1 + 0.8 * level) : 0)
       .float('uGlowTight', s.glowTightness)
       .float('uVignette', s.vignette)
+      .float('uScanlines', s.scanlines)
+      .float('uLine', Math.max(3, atlas.cellHeight / 3))
       .vec2('uResolution', this.width, this.height);
     this.bindTexture(0, this.scene.texture);
-    this.glowLevels.forEach((l, i) => this.bindTexture(1 + i, l.a.texture));
+    for (let i = 0; i < GLOW_LEVELS; i++) this.bindTexture(1 + i, glowOn ? this.glowLevels[i]!.a.texture : null);
     this.draw();
     gl.bindVertexArray(null);
   }
 
-  /** Frees every GPU resource. */
+  /** Frees every GPU resource, and the context itself. Browsers only allow about 16 at once. */
   dispose(): void {
     const gl = this.gl;
     this.scene?.dispose();
-    this.glowLevels.forEach((l) => (l.a.dispose(), l.b.dispose()));
-    [this.atlasTexture, this.cellTexture, this.colorTexture].forEach((t) => t && gl.deleteTexture(t));
+    this.dropGlow();
+    [this.atlasTexture, this.cellTexture, this.colorTexture, this.fillTexture].forEach((t) => t && gl.deleteTexture(t));
     [this.glyphProgram, this.downProgram, this.blurProgram, this.compositeProgram].forEach((p) => p.dispose());
     gl.deleteVertexArray(this.vao);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
   private draw(): void {
@@ -238,8 +268,10 @@ export class Renderer {
     if (cols !== this.dataSize.cols || rows !== this.dataSize.rows) {
       if (this.cellTexture) gl.deleteTexture(this.cellTexture);
       if (this.colorTexture) gl.deleteTexture(this.colorTexture);
+      if (this.fillTexture) gl.deleteTexture(this.fillTexture);
       this.cellTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.cells);
       this.colorTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.colors);
+      this.fillTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.fills);
       this.dataSize = { cols, rows };
       return;
     }
@@ -247,5 +279,7 @@ export class Renderer {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.cells);
     gl.bindTexture(gl.TEXTURE_2D, this.colorTexture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.colors);
+    gl.bindTexture(gl.TEXTURE_2D, this.fillTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.fills);
   }
 }
