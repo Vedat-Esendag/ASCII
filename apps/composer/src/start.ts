@@ -1,6 +1,6 @@
 import { blankScene, newLayer, parseScene, type SceneFile, type Settings } from '@ascii-scene-studio/elements';
 import { decodeSound } from './audio';
-import { $, h, say } from './dom';
+import { $, h, hush, say } from './dom';
 import { reshape } from './panels';
 import { sampleFor, sampleId, sampleUrl, SAMPLES, SCENES, type Sample } from './samples';
 import { decodeStill, FrameSource } from './sources';
@@ -94,9 +94,9 @@ function addPicture(asset: Asset): void {
 
 export interface FileActions {
   openProject: (file: File) => Promise<void>;
-  /** The piece that a link has pushed aside, and a way back to it. */
-  asideName: () => Promise<string | null>;
-  openAside: () => Promise<void>;
+  /** Names of the pieces that links have pushed aside, and a way back to each. */
+  asideNames: () => Promise<string[]>;
+  openAside: (index: number) => Promise<void>;
 }
 
 export class Start {
@@ -155,13 +155,18 @@ export class Start {
     this.dialog.showModal();
     const back = $('#start-aside');
     back.replaceChildren();
-    void this.actions.asideName().then((name) => {
-      if (!name) return;
-      const open = async (): Promise<void> => {
-        await this.actions.openAside();
+    const open = async (index: number): Promise<void> => {
+      try {
+        await this.actions.openAside(index);
         this.dialog.close();
-      };
-      back.append(h('button', { type: 'button', onclick: () => void open() }, `Go back to your piece “${name}”`));
+      } catch (e) {
+        say(`Couldn't open it: ${because(e)}.`, 'error');
+      }
+    };
+    void this.actions.asideNames().then((names) => {
+      const way = (name: string, i: number): HTMLElement =>
+        h('button', { type: 'button', onclick: () => void open(i) }, `Go back to your piece “${name}”`);
+      back.replaceChildren(...names.map(way));
     });
   }
 
@@ -203,7 +208,7 @@ export class Start {
       else if (adding) addPicture(await readAsset(file, file.name));
       else startWith(await readAsset(file, file.name));
       this.dialog.close();
-      $('#notice').hidden = true;
+      hush();
     } catch (e) {
       say(`Couldn't open ${file.name}: ${because(e)}.`, 'error');
     } finally {
