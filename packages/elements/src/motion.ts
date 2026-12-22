@@ -1,4 +1,4 @@
-import { CharGrid, hex, mix, type RGB, type Tick } from '@ascii-scene-studio/engine';
+import { CELL_ASPECT, CharGrid, hex, mix, type RGB, type Tick } from '@ascii-scene-studio/engine';
 import { clamp01, rampChar, rnd, wrap, type ColorInput, type Element } from './util';
 
 const toRgb = (c: ColorInput): RGB => (typeof c === 'string' ? hex(c) : c);
@@ -28,14 +28,14 @@ export function plasma({
     const t = tick.time * speed;
     for (let y = 0; y < grid.rows; y++) {
       for (let x = 0; x < grid.cols; x++) {
-        // Cells are about twice as tall as wide, so x is stretched to keep waves round.
-        const px = x * 0.5;
+        // Cells are taller than wide, so x is scaled to keep waves round.
+        const px = x * CELL_ASPECT;
         const py = y;
         const v =
           Math.sin(px * scale * 4 + t) +
           Math.sin(py * scale * 5 - t * 0.7) +
           Math.sin((px + py) * scale * 3 + t * 0.5) +
-          Math.sin(Math.hypot(px - grid.cols * 0.25, py - grid.rows / 2) * scale * 3 - t);
+          Math.sin(Math.hypot(px - (grid.cols * CELL_ASPECT) / 2, py - grid.rows / 2) * scale * 3 - t);
         const k = clamp01((v + 4) / 8);
         grid.set(x, y, rampChar(ramp, k), mix(a, b, k), 0.2 + 0.5 * k, depth);
       }
@@ -60,7 +60,7 @@ export function tunnel({ rings = 8, speed = 1.2, color = hex('#7cffb2'), depth =
     const cy = grid.rows / 2;
     for (let y = 0; y < grid.rows; y++) {
       for (let x = 0; x < grid.cols; x++) {
-        const dx = (x - cx) * 0.5;
+        const dx = (x - cx) * CELL_ASPECT;
         const dy = y - cy;
         const r = Math.hypot(dx, dy) + 0.5;
         // Rings get closer together near the middle, like a real tunnel.
