@@ -20,7 +20,7 @@ export interface PictureOptions {
   settings?: Partial<RenderSettings>;
 }
 
-/** Largest side of the drawing buffer. Every WebGL2 device in use supports this. */
+/** Largest side of the drawing buffer. Nearly every WebGL2 device can do this. */
 const MAX_SIDE = 8192;
 
 /**
