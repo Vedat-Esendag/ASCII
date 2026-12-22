@@ -1,8 +1,11 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Plasma",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#020308", "glow": 0.6},
+  "loop": 8,
   "layers": [
-    { "element": "plasma", "settings": { "scale": 0.12, "speed": 0.5 } }
+    {"element": "plasma", "settings": {"scale": 0.12, "speed": 0.6}}
   ]
 }

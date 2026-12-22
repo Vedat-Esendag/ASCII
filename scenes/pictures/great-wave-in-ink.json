@@ -1,0 +1,11 @@
+{
+  "format": "ascii-scene",
+  "version": 2,
+  "name": "The Great Wave in ink",
+  "board": {"cols": 160, "aspect": 1.4881},
+  "look": {"background": "#f1ebdd", "glow": 0, "font": "Courier Prime"},
+  "loop": 6,
+  "layers": [
+    {"element": "picture", "asset": "sample:wave", "settings": {"colors": "One colour", "ink": "#14110d", "fill": 0.5, "edges": 0.3, "detail": 0.6, "motion": "Water", "amount": 0.4}}
+  ]
+}

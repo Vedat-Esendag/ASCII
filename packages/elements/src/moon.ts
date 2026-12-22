@@ -1,57 +1,57 @@
-import { CELL_ASPECT, CharGrid, hex, noise2, type RGB, type Tick } from '@ascii-scene-studio/engine';
-import type { ColorInput } from './util';
+import { CELL_ASPECT, ZONES, flatShapes, hex, noise2, type GlyphSource } from '@ascii-scene-studio/engine';
+import { Sketch, still } from './light';
+import { clamp01, smoothstep, type Element } from './util';
 
 export interface MoonOptions {
-  /** Horizontal center, 0 (left) .. 1 (right). Default 0.8. */
+  /** Centre, 0..1 of the board. */
   x?: number;
-  /** Vertical center, 0 (top) .. 1 (bottom). Default 0.18. */
   y?: number;
-  /** Radius as a share of the grid height. Default 0.07. */
+  /** Radius as a share of the board's height. */
   radius?: number;
-  /** Moon color. Default a pale cream. */
-  color?: ColorInput;
-  /** Depth, 0..1. Default 0.7. */
-  depth?: number;
+  color?: string;
 }
 
-/**
- * A moon built from shade blocks: a solid disc, a softer rim, then a halo that
- * fades out. Block characters tile without gaps, so the edge looks round. Cells
- * are about twice as tall as wide, so horizontal distances are scaled.
- */
-export function moon({
-  x = 0.8,
-  y = 0.18,
-  radius = 0.07,
-  color = hex('#d8cfb4'),
-  depth = 0.7,
-}: MoonOptions = {}) {
-  const c: RGB = typeof color === 'string' ? hex(color) : color;
+/** A round moon with darker seas, dimmer towards its edge, in a soft halo. */
+export function moon({ x = 0.8, y = 0.18, radius = 0.07, color = '#f3ead0' }: MoonOptions = {}, glyphs: GlyphSource = flatShapes): Element {
+  const c = hex(color);
+  const sketch = new Sketch(glyphs);
 
-  return (grid: CharGrid, _tick: Tick): void => {
+  return still((grid) => {
     const cx = x * grid.cols;
     const cy = y * grid.rows;
-    const r = radius * grid.rows;
-    const reach = Math.ceil(r * 1.35);
-
-    for (let py = Math.floor(cy - reach); py <= Math.ceil(cy + reach); py++) {
-      for (let px = Math.floor(cx - reach / CELL_ASPECT); px <= Math.ceil(cx + reach / CELL_ASPECT); px++) {
-        const dx = (px + 0.5 - cx) * CELL_ASPECT;
-        const dy = py + 0.5 - cy;
-        const d = Math.hypot(dx, dy) / r;
-        if (d >= 1.35) continue;
-
-        if (d < 0.9) {
-          // Faint maria: a few darker patches on the disc.
-          const patch = noise2(px * 0.5, py * 0.5) > 0.72;
-          grid.set(px, py, patch ? '▓' : '█', c, patch ? 0.45 : 0.6, depth);
-        } else if (d < 1) {
-          grid.set(px, py, '▓', c, 0.5, depth);
-        } else if (d < 1.35) {
-          // A thin, faint ring. The render's glow pass supplies the rest of the halo.
-          grid.set(px, py, '▒', c, 0.22 * (1.35 - d) / 0.35, depth + 0.05);
+    const r = Math.max(0.5, radius * grid.rows);
+    const reach = r * 2.6;
+    const wide = reach / CELL_ASPECT;
+    for (let py = Math.floor(cy - reach); py <= cy + reach; py++) {
+      for (let px = Math.floor(cx - wide); px <= cx + wide; px++) {
+        let inside = 0;
+        let sum = 0;
+        for (let k = 0; k < ZONES; k++) {
+          const [zx, zy] = Sketch.at(px, py, k);
+          const dx = ((zx - cx) * CELL_ASPECT) / r;
+          const dy = (zy - cy) / r;
+          const d = dx * dx + dy * dy;
+          let v = 0;
+          if (d < 1) {
+            const seas = noise2(dx * 1.9 + 4.2, dy * 1.9 + 7.1) * 0.7 + noise2(dx * 5 + 1, dy * 5) * 0.3;
+            v = (0.5 + 0.5 * Math.sqrt(1 - d)) * (1 - 0.5 * smoothstep(0.42, 0.66, seas));
+            inside++;
+          }
+          sketch.cell[k] = v;
+          sum += v;
         }
+        const far = (Math.hypot((px + 0.5 - cx) * CELL_ASPECT, py + 0.5 - cy) - r) / (reach - r);
+        const halo = 0.22 * (1 - clamp01(far)) ** 2;
+        if (inside === 0) {
+          if (halo > 0.004) grid.fill(px, py, c, halo);
+          continue;
+        }
+        // Cells on the rim are part disc, part halo.
+        const disc = inside / ZONES;
+        const cover = disc + (1 - disc) * halo;
+        const shade = ((sum / inside) * 0.8 * disc + (1 - disc) * halo) / cover;
+        sketch.put(grid, px, py, c, { r: c.r * shade, g: c.g * shade, b: c.b * shade }, cover);
       }
     }
-  };
+  });
 }
