@@ -2,98 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Gallery of living ASCII scenes." />
-    <meta name="theme-color" content="#030406" />
-    <link rel="icon" href="data:," />
-    <title>ASCII Scene Studio · gallery</title>
-    <link rel="stylesheet" href="./src/style.css" />
-    <style>
-      body {
-        overflow: auto;
-      }
-      main {
-        max-width: 760px;
-        margin: 0 auto;
-        padding: 32px 20px 64px;
-      }
-      h1 {
-        font-size: 18px;
-        color: var(--accent);
-        font-weight: normal;
-        letter-spacing: 0.04em;
-      }
-      .card {
-        display: block;
-        padding: 14px 16px;
-        margin: 12px 0;
-        color: var(--fg);
-        text-decoration: none;
-        background: rgb(6 9 14 / 72%);
-        border: 1px solid rgb(127 227 255 / 16%);
-        border-radius: 8px;
-      }
-      .card:hover {
-        border-color: rgb(127 227 255 / 45%);
-      }
-      .card strong {
-        color: var(--accent);
-        font-weight: normal;
-      }
-      .card p {
-        margin: 6px 0 0;
-        color: var(--dim);
-        font-size: 13px;
-      }
-      nav a {
-        color: var(--accent);
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gallery, ASCII Studio</title>
+    <meta name="description" content="Paintings, photos and scenes drawn in living characters. Open any of them in the studio and make it your own." />
+    <meta property="og:title" content="ASCII Studio gallery" />
+    <meta property="og:description" content="Paintings, photos and scenes drawn in living characters." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vedat-esendag.github.io/ASCII/gallery.html" />
+    <meta property="og:image" content="https://vedat-esendag.github.io/ASCII/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1b1b1b" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/gallery.css" />
   </head>
   <body>
+    <header>
+      <a class="brand" href="./">
+        <svg viewBox="0 0 3 5" aria-hidden="true"><path d="M1 0h1v1H1zM0 1h1v4H0zM2 1h1v4H2zM1 2h1v1H1z" /></svg>
+        <span>ASCII Studio</span>
+      </a>
+      <a class="solid" href="./">Open the studio</a>
+    </header>
     <main>
-      <h1>ascii scene studio · gallery</h1>
-      <p><a href="./index.html">Open the composer</a> to build your own scene.</p>
-      <a class="card" href="./index.html?preset=Winter%20night">
-        <strong>Winter night</strong>
-        <p>Starfield, moon, aurora and snow.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Starry%20night">
-        <strong>Starry night</strong>
-        <p>A starfield with a moon.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Aurora">
-        <strong>Aurora</strong>
-        <p>A tall aurora over a star field.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Rain">
-        <strong>Rain</strong>
-        <p>Falling rain under a soft aurora.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Fireflies">
-        <strong>Fireflies</strong>
-        <p>Blinking fireflies drifting through the stars.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Plasma">
-        <strong>Plasma</strong>
-        <p>Slow colour waves that flow across the screen.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Tunnel">
-        <strong>Tunnel</strong>
-        <p>Rings rushing toward the middle.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Matrix">
-        <strong>Matrix</strong>
-        <p>Falling columns of characters with bright heads.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Embers">
-        <strong>Embers</strong>
-        <p>Sparks rising from the dark, cooling as they climb.</p>
-      </a>
-      <a class="card" href="./index.html?preset=Ocean">
-        <strong>Ocean</strong>
-        <p>Rolling waves under a moon and a starfield.</p>
-      </a>
+      <div class="intro">
+        <h1>Gallery</h1>
+        <p>All of this is text, drawn live on this page. Point at a piece to see it move. Click it to open it in the studio and change anything you like.</p>
+      </div>
+      <div id="pieces"></div>
     </main>
+    <script type="module" src="./src/gallery.ts"></script>
   </body>
 </html>

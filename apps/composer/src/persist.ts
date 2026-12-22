@@ -1,5 +1,5 @@
 import { parseScene, sceneToJson, type SceneFile } from '@ascii-scene-studio/elements';
-import { decodeSound } from './audio';
+import { decodeSound, type Sound } from './audio';
 import { say } from './dom';
 import { sampleFor } from './samples';
 import { loadSamplesOf, readAsset } from './start';
@@ -110,14 +110,17 @@ async function load(key: 'scene' | 'aside'): Promise<SceneFile | null> {
   return scene;
 }
 
+async function loadSound(key: 'sound' | 'aside-sound'): Promise<Sound | null> {
+  const file = await work<SavedFile>('readonly', (s) => s.get(key));
+  return file ? decodeSound(file.blob, file.name, file.fromVideo).catch(() => null) : null;
+}
+
 /** Brings back the work from last time. False when there is none. */
 export async function restore(): Promise<boolean> {
   try {
     const scene = await load('scene');
     if (!scene || scene.layers.length === 0) return false;
-    const sound = await work<SavedFile>('readonly', (s) => s.get('sound'));
-    if (sound) store.sound = await decodeSound(sound.blob, sound.name, sound.fromVideo).catch(() => null);
-    store.open(scene, { fresh: true });
+    store.open(scene, { fresh: true, sound: await loadSound('sound') });
     return true;
   } catch (e) {
     console.warn('Could not restore the last piece', e);
@@ -126,11 +129,14 @@ export async function restore(): Promise<boolean> {
 }
 
 /** Puts the saved work aside, so that opening a link doesn't overwrite it. */
-async function setAside(): Promise<void> {
+export async function setAside(): Promise<void> {
   const json = await work<string>('readonly', (s) => s.get('scene')).catch(() => undefined);
   if (!json || (JSON.parse(json) as SceneFile).layers.length === 0) return;
+  const sound = await work<SavedFile>('readonly', (s) => s.get('sound'));
   await work('readwrite', (s) => {
     s.put(json, 'aside');
+    if (sound) s.put(sound, 'aside-sound');
+    else s.delete('aside-sound');
     s.delete('scene');
     s.delete('sound');
   });
@@ -146,8 +152,12 @@ export async function asideName(): Promise<string | null> {
 export async function openAside(): Promise<void> {
   const scene = await load('aside');
   if (!scene) return;
-  await work('readwrite', (s) => s.delete('aside'));
-  store.open(scene);
+  const sound = await loadSound('aside-sound');
+  await work('readwrite', (s) => {
+    s.delete('aside');
+    s.delete('aside-sound');
+  });
+  store.open(scene, { sound });
 }
 
 // ---- Project files ----
@@ -209,8 +219,7 @@ export async function openProject(file: Blob): Promise<void> {
   const sound = json.sound ? await decodeSound(await fromDataUrl(json.sound.data), String(json.sound.name), json.sound.fromVideo) : null;
   for (const asset of assets) store.assets.set(asset.id, asset);
   await loadSamplesOf(scene);
-  store.sound = sound;
-  store.open(scene);
+  store.open(scene, { sound });
 }
 
 // ---- Links ----

@@ -1,13 +1,13 @@
 import './style.css';
 import { Preview, lettersIn } from './preview';
-import { asideName, openAside, openLink, openProject, projectFile, restore, shareLink, startAutosave } from './persist';
+import { asideName, openAside, openLink, openProject, projectFile, restore, setAside, shareLink, startAutosave } from './persist';
 import { $, download, fillIcons, h, icon, say } from './dom';
 import { decodeSound } from './audio';
 import { AdjustPanel, LookPanel, MotionPanel } from './panels';
 import { Exporter } from './export';
 import { Layers } from './layers';
-import { SAMPLES, SCENES } from './samples';
-import { Start } from './start';
+import { PIECES, SAMPLES, SCENES } from './samples';
+import { Start, loadSamplesOf } from './start';
 import { Thumbs } from './thumbs';
 import { TOOLS, Tools } from './tools';
 import { View } from './view';
@@ -24,13 +24,17 @@ const because = (e: unknown): string => (e instanceof Error ? e.message : String
 async function openFirst(start: Start): Promise<'work' | 'welcome'> {
   if (await openLink()) return 'work';
   const wanted = new URLSearchParams(location.search).get('preset')?.toLowerCase();
-  const preset = Object.keys(SCENES).find((name) => name.toLowerCase() === wanted);
+  const [, preset] = Object.entries({ ...PIECES, ...SCENES }).find(([name]) => name.toLowerCase() === wanted) ?? [];
   if (preset) {
-    store.open(parseScene(SCENES[preset]), { fresh: true });
+    const scene = parseScene(preset);
+    await loadSamplesOf(scene);
+    await setAside().catch(() => {});
+    store.open(scene, { fresh: true });
+    history.replaceState(null, '', location.pathname);
     return 'work';
   }
   if (await restore()) return 'work';
-  await start.openSample(SAMPLES[0]!, false);
+  await start.openSample(SAMPLES[0]!, true);
   return 'welcome';
 }
 
@@ -201,17 +205,33 @@ async function run(): Promise<void> {
     ctx.drawImage(asset.original, (-win.x / win.w) * original.width, (-win.y / win.h) * original.height, original.width / win.w, original.height / win.h);
   };
   compare.addEventListener('pointerdown', () => showOriginal(true));
-  for (const end of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) compare.addEventListener(end, () => showOriginal(false));
-  const present = (on = !document.body.classList.contains('present')): void => {
+  compare.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') showOriginal(true);
+  });
+  for (const end of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) compare.addEventListener(end, () => showOriginal(false));
+
+  const presenting = (): boolean => document.body.classList.contains('present');
+  const present = (on = !presenting()): void => {
     document.body.classList.toggle('present', on);
     view.fit();
     if (on) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) void document.exitFullscreen();
+    if (on) say('Click anywhere to go back.');
   };
   $('#present').addEventListener('click', () => present(true));
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && document.body.classList.contains('present')) present(false);
+    if (!document.fullscreenElement && presenting()) present(false);
   });
+  // Phones have no Escape key, and there is nothing else to press.
+  desk.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!presenting()) return;
+      e.stopImmediatePropagation();
+      present(false);
+    },
+    { capture: true },
+  );
 
   // ---- Everything that follows the document ----
 
@@ -261,6 +281,12 @@ async function run(): Promise<void> {
   ];
   $('#shortcuts').append(...shortcuts.flatMap(([key, what]) => [h('dt', {}, key), h('dd', {}, what)]));
 
+  // After a click, keys such as Space belong to the studio again, not to the button.
+  document.addEventListener('click', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (e.detail > 0 && button && !button.closest('dialog, [popover]')) button.blur();
+  });
+
   let spaceAt = 0;
   let panned = false;
   desk.addEventListener('pointerdown', () => (panned = true));
@@ -304,7 +330,7 @@ async function run(): Promise<void> {
     else if (key === '-') view.zoomBy(1 / 1.25);
     else if (key === 'f') present();
     else if (key === '?') help.showModal();
-    else if (key === 'escape' && document.body.classList.contains('present')) present(false);
+    else if (key === 'escape' && presenting()) present(false);
     else if ((key === 'delete' || key === 'backspace') && store.selected) store.remove(store.selected.id);
     else return;
     e.preventDefault();
@@ -336,7 +362,7 @@ async function run(): Promise<void> {
     });
   }
   startAutosave();
-  showTab('look');
+  showTab(store.selected && store.selected.element !== 'picture' ? 'adjust' : 'look');
   follow();
   showPlaying();
   showTime();

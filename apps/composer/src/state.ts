@@ -117,12 +117,17 @@ export class Store {
     if (this.history.redo()) this.notify();
   }
 
-  /** Opens another scene. Undo brings the old one back, unless it's a fresh start. */
-  open(scene: SceneFile, options: { fresh?: boolean } = {}): void {
+  /**
+   * Opens another scene. Undo brings the old one back, unless it's a fresh
+   * start. A song plays on, unless the scene comes with its own sound.
+   */
+  open(scene: SceneFile, options: { fresh?: boolean; sound?: Sound | null } = {}): void {
     const front = scene.layers.find((l) => l.element === 'picture' && !l.mask) ?? scene.layers[scene.layers.length - 1];
     const work = { scene, selected: front?.id ?? null };
     if (options.fresh) this.history.reset(work);
     else this.history.push(work);
+    if (options.sound !== undefined) this.sound = options.sound;
+    else if (this.sound?.fromVideo) this.sound = null; // it belongs to the video that was there
     this.notify();
   }
 

@@ -184,8 +184,10 @@ export class Preview {
     const sources: FrameSource[] = [];
     for (const [id, asset] of store.assets) {
       if (!asset.source) continue;
-      if (used.has(id)) sources.push(asset.source);
-      else if (asset.kind === 'video') asset.source.video.pause();
+      if (used.has(id)) {
+        sources.push(asset.source);
+        void asset.source.wake();
+      } else asset.source.rest();
     }
     this.sources = sources;
     const base = store.baseAsset?.source;

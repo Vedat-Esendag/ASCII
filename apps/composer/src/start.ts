@@ -1,4 +1,4 @@
-import { blankScene, newLayer, parseScene, type SceneFile } from '@ascii-scene-studio/elements';
+import { blankScene, newLayer, parseScene, type SceneFile, type Settings } from '@ascii-scene-studio/elements';
 import { decodeSound } from './audio';
 import { $, h, say } from './dom';
 import { reshape } from './panels';
@@ -53,7 +53,7 @@ export const loadSamplesOf = (scene: SceneFile): Promise<unknown> =>
 // ---- Starting a piece ----
 
 /** Puts a new picture on the artboard. It takes over the look in use, and starts out still. */
-export function startWith(asset: Asset, settings = {}, loop?: number): void {
+export function startWith(asset: Asset, more: { settings?: Settings; loop?: number; fresh?: boolean } = {}): void {
   store.assets.set(asset.id, asset);
   const { scene, base } = store;
   const { width, height } = asset.image;
@@ -72,17 +72,18 @@ export function startWith(asset: Asset, settings = {}, loop?: number): void {
 
   const layer = newLayer('picture', newId(), {
     asset: asset.id,
-    settings: { ...base?.settings, motion: 'Still', ...settings },
+    settings: { ...base?.settings, motion: 'Still', ...more.settings },
   });
   const length = asset.source?.isFile ? Math.min(600, Math.max(1, asset.source.duration)) : undefined;
-  store.open({
+  const piece: SceneFile = {
     ...blankScene(asset.name),
     board: reshape(scene.board, aspect),
     look: scene.look,
     pulse: scene.pulse,
-    loop: length ?? loop ?? (scene.loop <= 30 ? scene.loop : 6),
+    loop: length ?? more.loop ?? (scene.loop <= 30 ? scene.loop : 6),
     layers: [layer],
-  });
+  };
+  store.open(piece, { fresh: more.fresh });
 }
 
 /** Adds a picture as a layer in front of the selected one. */
@@ -171,11 +172,12 @@ export class Start {
     this.picker.click();
   }
 
-  async openSample(sample: Sample, announce = true): Promise<void> {
+  /** Opens a picture that comes with the page. `first` when the page has just loaded. */
+  async openSample(sample: Sample, first = false): Promise<void> {
     try {
-      startWith(await loadSample(sample), sample.settings, sample.loop);
+      startWith(await loadSample(sample), { settings: sample.settings, loop: sample.loop, fresh: first });
       this.dialog.close();
-      if (announce) say(`${sample.name}, ${sample.by}`);
+      if (!first) say(`${sample.name}, ${sample.by}`);
     } catch (e) {
       say(`Couldn't open ${sample.name}: ${because(e)}.`, 'error');
     }
