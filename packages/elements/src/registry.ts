@@ -1,6 +1,18 @@
+import type { GlyphSource, RGB } from '@ascii-scene-studio/engine';
+import type { Paint } from './paint';
+import type { Frame } from './picture/resample';
+import type { Letterer } from './text';
 import type { Element } from './util';
 
-export interface NumberSpec {
+/** Where a setting belongs in the editor, and when it applies. */
+export interface SpecBase {
+  /** Heading the setting sits under. */
+  group?: string;
+  /** Only used when another setting has one of these values. */
+  when?: { key: string; is: SettingValue[] };
+}
+
+export interface NumberSpec extends SpecBase {
   kind: 'number';
   label: string;
   default: number;
@@ -9,14 +21,14 @@ export interface NumberSpec {
   step: number;
 }
 
-export interface ColorSpec {
+export interface ColorSpec extends SpecBase {
   kind: 'color';
   label: string;
   default: string;
 }
 
 /** A pick from a fixed list of names. */
-export interface ChoiceSpec {
+export interface ChoiceSpec extends SpecBase {
   kind: 'choice';
   label: string;
   default: string;
@@ -24,39 +36,54 @@ export interface ChoiceSpec {
 }
 
 /** On or off. Stored as 1 or 0. */
-export interface ToggleSpec {
+export interface ToggleSpec extends SpecBase {
   kind: 'toggle';
   label: string;
   default: number;
 }
 
 /** Free text, such as your own characters. */
-export interface TextSpec {
+export interface TextSpec extends SpecBase {
   kind: 'text';
   label: string;
   default: string;
   maxLength: number;
+  /** Long text, edited in a box with several lines. */
+  long?: boolean;
 }
 
 export type SettingSpec = NumberSpec | ColorSpec | ChoiceSpec | ToggleSpec | TextSpec;
 export type SettingValue = number | string;
 export type Settings = Record<string, SettingValue>;
 
-/** Extra inputs for building an element: named images supplied by the host page. */
+/** Everything around a layer that its element may need. */
 export interface BuildContext {
+  /** Pictures supplied by the host page, by name. */
   assets: Record<string, ImageLike>;
   /** Asset name the layer points at, if any. */
   layerAsset?: string;
+  /** How pictures sit in the artboard. */
+  frame: Frame;
+  /** The artboard's background. */
+  ground: RGB;
+  /** Measures the ink of characters. */
+  glyphs: GlyphSource;
+  /** Draws big lettering. Missing where there is no canvas. */
+  letterer?: Letterer;
+  /** Strength per cell, when the layer has a mask. */
+  mask?: (cols: number, rows: number) => Float32Array;
+  /** Characters placed by hand on this layer. */
+  paint?: Paint;
 }
 
-/** Just what the photo element needs from an image: size and RGBA pixels. */
+/** Just what a picture layer needs from an image: size and RGBA pixels. */
 export interface ImageLike {
   width: number;
   height: number;
   data: Uint8ClampedArray | Uint8Array | number[];
   /**
-   * Set this when the pixels change (a video or webcam frame). Photo layers
-   * resample when it changes. Leave it out for a still picture.
+   * Set this when the pixels change (a video or webcam frame). Picture layers
+   * sample again when it changes. Leave it out for a still picture.
    */
   version?: number;
 }
@@ -93,12 +120,25 @@ export const toggle = (label: string, def: boolean): ToggleSpec => ({
   default: def ? 1 : 0,
 });
 
-export const text = (label: string, def: string, maxLength = 40): TextSpec => ({
+export const text = (label: string, def: string, maxLength = 40, long = false): TextSpec => ({
   kind: 'text',
   label,
   default: def,
   maxLength,
+  ...(long ? { long } : {}),
 });
+
+/** Puts settings under a heading. */
+export const group = <T extends Record<string, SettingSpec>>(name: string, specs: T): T =>
+  Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, { ...spec, group: name }])) as T;
+
+/** Marks a setting as only used when another setting has one of these values. */
+export const when = <T extends SettingSpec>(key: string, is: SettingValue[], spec: T): T => ({ ...spec, when: { key, is } });
+
+/** Whether a setting has any effect with the current values. */
+export function applies(spec: SettingSpec, values: Settings): boolean {
+  return !spec.when || spec.when.is.includes(values[spec.when.key]!);
+}
 
 const registry = new Map<string, ElementDef>();
 

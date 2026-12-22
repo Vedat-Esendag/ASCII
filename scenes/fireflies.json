@@ -1,9 +1,13 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Fireflies",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#02060a", "glow": 1.2},
+  "loop": 10,
   "layers": [
-    { "element": "starfield", "settings": { "count": 120, "depth": 0.95 } },
-    { "element": "fireflies", "settings": { "count": 60 } }
+    {"element": "starfield", "settings": {"count": 160, "haze": 0.35, "color": "#cfe0ff"}},
+    {"element": "mountains", "settings": {"height": 0.42, "ranges": 3, "rough": 0, "snow": 0, "rock": "#1f5a4a", "seed": 8}},
+    {"element": "fireflies", "settings": {"count": 46}}
   ]
 }

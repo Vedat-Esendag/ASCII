@@ -1,8 +1,11 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Matrix",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#000400", "glow": 1.1},
+  "loop": 8,
   "layers": [
-    { "element": "matrix", "settings": { "speed": 14, "trail": 18 } }
+    {"element": "matrix", "settings": {"speed": 14, "trail": 22}}
   ]
 }

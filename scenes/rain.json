@@ -1,9 +1,13 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Rain",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#04070c", "glow": 0.8},
+  "loop": 6,
   "layers": [
-    { "element": "aurora", "settings": { "intensity": 0.6, "depth": 0.85 } },
-    { "element": "rain", "settings": { "amount": 260 } }
+    {"element": "waves", "settings": {"level": 0.62, "near": "#38607a", "far": "#13202f", "shine": 0.35, "shineX": 0.32, "speed": 0.8}},
+    {"element": "moon", "settings": {"x": 0.32, "y": 0.26, "radius": 0.07, "color": "#9fb2c8"}},
+    {"element": "rain", "settings": {"amount": 300, "speed": 34, "slant": 17}}
   ]
 }

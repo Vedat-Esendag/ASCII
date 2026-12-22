@@ -2,117 +2,151 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Living ASCII scenes, rendered with WebGL2." />
-    <meta name="theme-color" content="#020403" />
-    <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" />
-    <title>ASCII Scene Studio · engine test pattern</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ASCII Studio</title>
+    <meta
+      name="description"
+      content="Turn pictures, videos and your camera into living characters. Pick a look, animate a part, export a video. Free, and nothing leaves your device."
+    />
+    <meta property="og:title" content="ASCII Studio" />
+    <meta property="og:description" content="Turn pictures, videos and your camera into living characters." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vedat-esendag.github.io/ASCII/" />
+    <meta property="og:image" content="https://vedat-esendag.github.io/ASCII/card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Starry Night drawn in coloured characters, with the words: Pictures, typed." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1b1b1b" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <canvas id="stage" aria-label="Animated ASCII test pattern"></canvas>
-    <aside id="hud" aria-live="off">
-      <div class="hud-title">ascii scene studio <span>· engine</span></div>
-      <dl>
-        <dt>fps</dt><dd id="hud-fps">-</dd>
-        <dt>grid</dt><dd id="hud-grid">-</dd>
-        <dt>glyphs</dt><dd id="hud-glyphs">-</dd>
-        <dt>glow</dt><dd id="hud-glow">-</dd>
-      </dl>
-      <div class="export">
-        <button id="export-png" type="button">PNG</button>
-        <button id="export-gif" type="button">GIF</button>
-        <button id="export-mp4" type="button">Short (MP4)</button>
-        <label class="length"><span class="sr-only">MP4 length</span>
-          <select id="mp4-length" aria-label="MP4 length">
-            <option value="5">5 s</option>
-            <option value="10" selected>10 s</option>
-            <option value="15">15 s</option>
-          </select>
-        </label>
-        <span id="export-status" aria-live="polite"></span>
+    <header id="bar">
+      <h1 class="brand">
+        <svg viewBox="0 0 3 5" aria-hidden="true"><path d="M1 0h1v1H1zM0 1h1v4H0zM2 1h1v4H2zM1 2h1v1H1z" /></svg>
+        <span>ASCII Studio</span>
+      </h1>
+      <button type="button" id="open" title="Open a picture, video, camera or project (Ctrl O)" data-icon="open"><span>Open</span></button>
+      <button type="button" id="save" title="Save a project file (Ctrl S)" data-icon="save"><span>Save</span></button>
+      <button type="button" id="share" title="Copy a link to this look" data-icon="link"><span>Copy link</span></button>
+      <input type="text" id="name" aria-label="Name of this piece" maxlength="80" spellcheck="false" autocomplete="off" />
+      <button type="button" id="undo" class="square" title="Undo (Ctrl Z)" aria-label="Undo" data-icon="undo"></button>
+      <button type="button" id="redo" class="square" title="Redo (Ctrl Shift Z)" aria-label="Redo" data-icon="redo"></button>
+      <button type="button" id="help-open" class="square" title="Help and shortcuts (?)" aria-label="Help and shortcuts" data-icon="help"></button>
+      <button type="button" id="export-open" class="solid" title="Export (Ctrl E)" data-icon="export"><span>Export</span></button>
+    </header>
+
+    <main id="desk">
+      <div id="board">
+        <canvas id="art" role="img" aria-label="Your piece, drawn in characters"></canvas>
+        <canvas id="tint" hidden></canvas>
+        <canvas id="original" hidden></canvas>
       </div>
-      <p class="hud-keys">
-        <kbd>G</kbd> glow &nbsp;<kbd>↑</kbd><kbd>↓</kbd> strength &nbsp;<kbd>[</kbd><kbd>]</kbd> cell size<br />
-        <kbd>space</kbd> pause &nbsp;<kbd>F</kbd> fullscreen &nbsp;<kbd>H</kbd> hide &nbsp;<kbd>?</kbd> all keys
+
+      <div id="rail" class="floating" role="toolbar" aria-label="Tools" aria-orientation="vertical"></div>
+      <div id="tool-options" class="floating"></div>
+
+      <div id="timeline" class="floating">
+        <button type="button" id="play" class="square" title="Play or pause (Space)" aria-label="Play or pause"></button>
+        <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Moment in the loop" />
+        <output id="clock"></output>
+        <span class="gap"></span>
+        <button type="button" id="compare" title="Hold to see the original picture (\)" data-icon="compare"><span>Original</span></button>
+        <button type="button" id="zoom-out" class="square" title="Zoom out (-)" aria-label="Zoom out" data-icon="minus"></button>
+        <button type="button" id="zoom-fit" title="Fit in the window (0)">100%</button>
+        <button type="button" id="zoom-in" class="square" title="Zoom in (+)" aria-label="Zoom in" data-icon="plus"></button>
+        <button type="button" id="present" class="square" title="Only the picture (F)" aria-label="Only the picture" data-icon="fit"></button>
+      </div>
+
+      <section id="welcome" class="floating" aria-labelledby="welcome-title" hidden>
+        <h2 id="welcome-title">Pictures, typed.</h2>
+        <p>Open a picture, a video or your camera. The studio draws it again in characters that you can restyle, set in motion and export.</p>
+        <div class="buttons">
+          <button type="button" id="welcome-file" class="solid">Open a file</button>
+          <button type="button" id="welcome-camera">Use the camera</button>
+          <button type="button" id="welcome-close">Look around first</button>
+        </div>
+        <p class="small">Files stay on your device. You can also drop or paste one anywhere.</p>
+      </section>
+
+      <p id="notice" class="floating" role="status" hidden></p>
+    </main>
+
+    <aside id="side" aria-label="Settings">
+      <div id="tabs" role="tablist" aria-label="Panels">
+        <button type="button" role="tab" id="tab-look" aria-controls="panel-look">Look</button>
+        <button type="button" role="tab" id="tab-adjust" aria-controls="panel-adjust">Adjust</button>
+        <button type="button" role="tab" id="tab-motion" aria-controls="panel-motion">Motion</button>
+        <button type="button" role="tab" id="tab-layers" aria-controls="panel-layers" class="phone">Layers</button>
+      </div>
+      <div id="panel-look" class="panel" role="tabpanel" aria-labelledby="tab-look" hidden></div>
+      <div id="panel-adjust" class="panel" role="tabpanel" aria-labelledby="tab-adjust" hidden></div>
+      <div id="panel-motion" class="panel" role="tabpanel" aria-labelledby="tab-motion" hidden></div>
+      <section id="panel-layers" aria-labelledby="layers-title">
+        <header>
+          <h2 id="layers-title">Layers</h2>
+          <button type="button" id="add-layer" popovertarget="add-menu" data-icon="plus"><span>Add</span></button>
+        </header>
+        <div id="layers"></div>
+      </section>
+    </aside>
+
+    <div id="add-menu" popover role="menu" aria-label="Add a layer"></div>
+    <div id="drop" hidden><p>Drop to open</p></div>
+    <input type="file" id="file" hidden />
+
+    <dialog id="start" aria-labelledby="start-title">
+      <header>
+        <h2 id="start-title">Open</h2>
+        <button type="button" id="start-close" class="square" aria-label="Close" data-icon="close"></button>
+      </header>
+      <div class="buttons">
+        <button type="button" id="start-file" class="solid" data-icon="open"><span>A file from this device</span></button>
+        <button type="button" id="start-camera" data-icon="camera"><span>Camera</span></button>
+        <button type="button" id="start-blank" data-icon="plus"><span>Blank page</span></button>
+      </div>
+      <div id="start-aside" class="buttons"></div>
+      <p class="hint">Pictures, videos, songs and saved projects. You can also drop a file on the page, or paste a picture.</p>
+      <h3>Paintings and a photo</h3>
+      <div id="samples"></div>
+      <h3>Moving scenes without a picture</h3>
+      <div id="scenes" class="buttons"></div>
+    </dialog>
+
+    <dialog id="export" aria-labelledby="export-title">
+      <header><h2 id="export-title">Export</h2></header>
+      <div id="export-options"></div>
+      <p id="export-about" class="hint"></p>
+      <progress id="export-progress" hidden></progress>
+      <p id="export-status" role="status"></p>
+      <footer class="buttons">
+        <button type="button" id="export-close">Close</button>
+        <button type="button" id="export-copy">Copy</button>
+        <button type="button" id="export-go" class="solid">Save</button>
+      </footer>
+    </dialog>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <header>
+        <h2 id="help-title">How it works</h2>
+        <button type="button" id="help-close" class="square" aria-label="Close" data-icon="close"></button>
+      </header>
+      <ol>
+        <li><b>Open</b> a picture, a video or your camera, and pick a <b>look</b>.</li>
+        <li><b>Animate a part.</b> Take the wand, click the water or the sky, and choose a motion. The part is a layer of its own.</li>
+        <li><b>Use your own words.</b> Pick the look called Words, then write or paste them under Adjust.</li>
+        <li><b>Export</b> a video, a GIF, a picture, a web page or text. It has the same characters as the screen.</li>
+      </ol>
+      <h3>Shortcuts</h3>
+      <dl id="shortcuts"></dl>
+      <p class="hint">
+        Free and open source.
+        <a href="https://github.com/Vedat-Esendag/ASCII" target="_blank" rel="noopener">See the code</a> or
+        <a href="./gallery.html" target="_blank">look around the gallery</a>.
       </p>
-    </aside>
-    <section id="help" aria-label="Keyboard shortcuts" hidden>
-      <div class="help-card">
-        <h2>Keys</h2>
-        <dl>
-          <dt><kbd>space</kbd></dt><dd>pause or resume the scene</dd>
-          <dt><kbd>G</kbd></dt><dd>glow on or off</dd>
-          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>glow strength</dd>
-          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>cell size</dd>
-          <dt><kbd>F</kbd></dt><dd>fullscreen</dd>
-          <dt><kbd>H</kbd></dt><dd>hide or show the info panel</dd>
-          <dt><kbd>?</kbd></dt><dd>this list</dd>
-          <dt><kbd>Esc</kbd></dt><dd>close this list</dd>
-        </dl>
-        <p class="hint">Keys are off while you type in a field or press a button.</p>
-      </div>
-    </section>
-    <aside id="editor" aria-label="Scene editor">
-      <label class="row">
-        <span>Theme</span>
-        <select id="theme" aria-label="Theme"></select>
-      </label>
-      <label class="row">
-        <span>Characters</span>
-        <select id="charset" aria-label="Character set"></select>
-      </label>
-      <label class="row" id="custom-row" hidden>
-        <span>Your characters</span>
-        <input id="charset-custom" type="text" maxlength="24" placeholder=" .:-=+*#" aria-label="Your characters, from darkest to brightest" />
-      </label>
-      <label class="row">
-        <span>Background</span>
-        <input id="ground" type="color" value="#000000" aria-label="Background colour" />
-        <button id="ground-reset" type="button">Theme</button>
-      </label>
-      <label class="row">
-        <span>Preset</span>
-        <select id="preset"></select>
-      </label>
-      <h2>Layers</h2>
-      <ol id="layers"></ol>
-      <div class="row">
-        <select id="add-element" aria-label="Element to add"></select>
-        <button id="add-layer" type="button">Add</button>
-      </div>
-      <h2>Picture</h2>
-      <p class="hint">Your picture stays in this browser. It isn't saved in share links.</p>
-      <input id="picture" type="file" accept="image/*" aria-label="Load a picture" />
-      <div id="suggestions"></div>
-      <h2>Live source</h2>
-      <p class="hint">A video or your webcam becomes the picture. Nothing is recorded or sent. The camera starts only when you press its button.</p>
-      <input id="video" type="file" accept="video/*" aria-label="Load a video" />
-      <div class="row">
-        <button id="live-play" type="button" disabled>Play</button>
-        <label><input id="live-loop" type="checkbox" checked /> Loop</label>
-      </div>
-      <div class="row">
-        <button id="webcam" type="button">Use webcam</button>
-        <button id="webcam-stop" type="button" hidden>Stop camera</button>
-        <label><input id="mirror" type="checkbox" checked /> Mirror</label>
-      </div>
-      <p id="live-status" class="hint" aria-live="polite"></p>
-      <video id="live" muted playsinline hidden></video>
-      <h2>Song</h2>
-      <p class="hint">Your song stays in this browser. Its loudness makes the scene pulse.</p>
-      <input id="song" type="file" accept="audio/*" aria-label="Load a song" />
-      <audio id="player" controls></audio>
-      <h2>Settings</h2>
-      <div id="settings"></div>
-      <div class="row">
-        <button id="share" type="button">Copy share link</button>
-      </div>
-    </aside>
-    <div id="error" hidden></div>
+    </dialog>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

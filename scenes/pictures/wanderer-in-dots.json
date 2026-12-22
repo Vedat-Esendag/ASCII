@@ -1,0 +1,12 @@
+{
+  "format": "ascii-scene",
+  "version": 2,
+  "name": "The wanderer in dots",
+  "board": {"cols": 110, "aspect": 0.7814},
+  "look": {"glow": 0.3},
+  "loop": 8,
+  "reveal": {"type": "Dissolve", "seconds": 2.5},
+  "layers": [
+    {"element": "picture", "asset": "sample:wanderer", "settings": {"style": "Dots", "fill": 0.25, "shading": 0.1, "saturation": 2}}
+  ]
+}

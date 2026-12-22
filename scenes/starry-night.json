@@ -1,9 +1,12 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Starry night",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#020308", "glow": 0.9},
+  "loop": 8,
   "layers": [
-    { "element": "starfield", "settings": { "count": 260, "depth": 0.92 } },
-    { "element": "moon", "settings": { "x": 0.25, "y": 0.2, "depth": 0.7 } }
+    {"element": "starfield", "settings": {"count": 420, "haze": 1}},
+    {"element": "mountains", "settings": {"height": 0.34, "ranges": 3, "rough": 0.5, "snow": 0, "rock": "#2a3560", "seed": 12}}
   ]
 }

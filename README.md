@@ -1,60 +1,76 @@
-# ASCII Scene Studio
+# ASCII Studio
 
-Living ASCII scenes: animated, colored text art rendered on the GPU.
+**Pictures, typed.** An editor that turns photos, videos and your camera into living ASCII art. It runs in your browser, and nothing you open is uploaded.
 
-**Live:** [the composer](https://vedat-esendag.github.io/ASCII/) · [the gallery](https://vedat-esendag.github.io/ASCII/gallery.html)
+**[Open the studio](https://vedat-esendag.github.io/ASCII/)** or [look around the gallery](https://vedat-esendag.github.io/ASCII/gallery.html).
 
-![A winter night scene, rendered by the engine](docs/demo.gif)
+![The Starry Night drawn with moving characters, wiping from one look to the next](docs/images/hero.webp)
 
-Turn a photo, such as an album cover, into a living ASCII scene that moves with a song. Or build a scene from hand-made elements: starfield, snow, aurora, moon, rain, fireflies, plasma, tunnel, matrix, embers and waves. Ten presets are ready to open. Export it as a 9:16 Short. A video or your webcam can be the picture too.
+## What you can do
 
-## What it is
+- **Start from anything.** Open a photo, a video, your camera or a blank page, or try one of five famous pictures.
+- **Pick a look.** There are 14, and each one is shown on your own picture. Every setting behind them can be changed.
+- **Use your own words.** A picture can be made of lyrics, a letter or a name, and you can still read them.
+- **Make a still picture move.** Water, flow, ripple, sway, breathe, shimmer and glitch all end where they began, so a loop has no visible cut.
+- **Change just one area.** Select the sky with the colour wand, a brush or a shape, then give it its own look and motion.
+- **Add more layers.** Write big text, draw characters by hand, or add one of 12 effects: aurora, sea, moon, mountains, stars, snow, rain, fire, fireflies, matrix, plasma and tunnel.
+- **Add a song.** The picture pulses with it, and the sound is saved with the video.
+- **Take it with you.** Save an MP4, a GIF, a PNG, a web page whose characters react to the mouse, plain text, or coloured text for a terminal.
 
-Three layers that work together:
+Undo covers every change, your work is saved in the browser as you go, and a scene can be shared as a link or a project file.
 
-- **The engine** (`packages/engine`): a character grid, a WebGL2 glyph renderer with a glow pass, a fixed-step clock, and the MP4, GIF and PNG exporters. It works without the composer.
-- **The elements** (`packages/elements`): hand-made animated pieces, each with settings. Scenes are JSON files that stack them as layers.
-- **The composer** (`apps/composer`): a web page to build scenes. It has layers, sliders, presets, share links, photo layers, a song that pulses the scene, and exports.
+![Girl with a Pearl Earring in eight looks](docs/images/looks.webp)
 
-To add your own element, see [docs/writing-an-element.md](docs/writing-an-element.md).
+![The studio, with the looks shown on the open picture](docs/images/studio.webp)
 
-## Run it
+## How a picture becomes characters
 
-Requires Node.js 20 or newer and a browser with WebGL2.
+Most converters pick a character by one number: how bright that spot of the picture is. The studio compares shapes.
+
+![A detail of the painting, the same detail split into cells of 15 tones, and the characters chosen for it](docs/images/how-it-works.webp)
+
+1. **It measures the font.** Every character is drawn at three weights, and its ink is measured in 15 small zones, 3 across and 5 down.
+2. **It reads the picture in the same zones**, after evening out the light and bringing out local detail.
+3. **It picks the character whose ink is closest.** A slanted edge becomes a `/`, and light along the top of a cell becomes a `"`.
+4. **It puts colour behind the characters too.** Ink covers only part of a cell, so pictures made of ink alone come out dark.
+5. **It leaves alone what hasn't changed.** In a video, a cell keeps its character until another one fits clearly better. That stops the usual flicker.
+
+What you see is what you save: the page and every export draw the same grid of characters with the same code, at any size.
+
+## Run it yourself
+
+You need Node.js 20 or newer.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
+npm ci
+npm run dev      # the studio, at http://localhost:5173
+npm run check    # types, tests and a production build
 ```
 
-Keys: `G` glow, `↑` / `↓` glow strength, `[` / `]` cell size, `space` pause, `F` fullscreen, `H` hide the panel.
+The studio is made and tested in Chrome. Other browsers need WebGL2, and WebCodecs to save a video.
 
-## Develop
+## How it's built
 
-```bash
-npm run typecheck  # TypeScript, strict mode
-npm test           # Vitest unit tests
-npm run build      # production build into apps/composer/dist
-npm run check      # all of the above
-```
-
-## Layout
+TypeScript and WebGL2, with no interface framework.
 
 ```
-packages/engine/src/
-  grid/      Charset, CharGrid, colors
-  clock/     fixed-step Clock, FPS meter
-  render/    GlyphAtlas, WebGL2 Renderer, shaders
-  export/    MP4, GIF, PNG exporters and the offline renderer
-  Stage.ts   canvas, clock and renderer wired together
-packages/elements/src/
-  registry.ts   element definitions, settings and validation
-  scene.ts      scene files: parse, build, layers
-  *.ts          starfield, snow, aurora, moon, rain, fireflies, photo, and motion (plasma, tunnel, matrix, sparks, waves)
-scenes/          the ten preset scenes (JSON)
-apps/composer/   the web page and the gallery
-tools/cover2ascii/  standalone Python tool: square image to looping ASCII clip
+packages/engine      the character grid, the renderer, the clock and all export formats
+packages/elements    pictures, effects, text, drawing, masks and scene files
+apps/composer        the studio and the gallery
+scenes               ready-made scenes, as JSON
+tools/cover2ascii    a separate Python script that turns a square image into a looping clip
 ```
+
+A scene is a small JSON file. Each frame depends only on the scene and the time, so an export comes out the same every time.
+
+- [Write your own effect](docs/writing-an-element.md): one function and a list of settings. The studio adds the sliders.
+- [The plan](docs/plan-v4.md): what was built, why, and what could come next.
+
+## Credits
+
+The sample pictures are in the public domain: *The Starry Night* (Vincent van Gogh, 1889), *The Great Wave* (Katsushika Hokusai, 1831), *Girl with a Pearl Earring* (Johannes Vermeer, 1665), *Wanderer above the Sea of Fog* (Caspar David Friedrich, 1818) and *Earthrise* (Bill Anders, NASA, 1968).
+
+Matching characters by shape follows an idea from [Alex Harri's article on ASCII rendering](https://alexharri.com/blog/ascii-rendering). Videos are written with [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and GIFs with [gifenc](https://github.com/mattdesl/gifenc). The fonts are JetBrains Mono, IBM Plex Mono, Courier Prime, VT323 and Libre Franklin, all under the SIL Open Font License.
 
 ## License
 

@@ -1,9 +1,11 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Embers",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#060202", "glow": 1.2},
+  "loop": 6,
   "layers": [
-    { "element": "starfield", "settings": { "count": 90, "depth": 0.95 } },
-    { "element": "sparks", "settings": { "amount": 160, "rate": 1 } }
+    {"element": "sparks", "settings": {"fire": 0.6, "amount": 180, "rate": 1.2}}
   ]
 }

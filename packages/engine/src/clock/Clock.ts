@@ -12,8 +12,10 @@ export interface ClockOptions {
 export interface Tick {
   /** Scene time in seconds. Always a whole number of steps. */
   time: number;
-  /** Optional audio loudness, 0..1, supplied by the composer when a song plays. */
+  /** Optional audio loudness, 0..1, supplied by the host when a song plays. */
   level?: number;
+  /** Length of the loop in seconds, when there is one. The frame at `loop` equals the frame at 0. */
+  loop?: number;
   /** Seconds per step (1 / fps). Constant. */
   dt: number;
   /** Step counter, starting at 0. */
@@ -92,6 +94,12 @@ export class Clock {
   step(): Tick {
     this._frame++;
     return this.tick;
+  }
+
+  /** Jumps to the step nearest to a time in seconds. */
+  seek(time: number): void {
+    this._frame = Math.max(0, Math.round(time * this.fps));
+    this.accumulator = 0;
   }
 
   /** Back to frame 0. */
