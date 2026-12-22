@@ -23,7 +23,11 @@ export const sampleId = (s: Sample): string => PREFIX + s.id;
 export const sampleFor = (asset: string): Sample | undefined => SAMPLES.find((s) => sampleId(s) === asset);
 export const sampleUrl = (s: Sample): string => `${import.meta.env.BASE_URL}samples/${s.id}.jpg`;
 
+const named = (files: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries((Object.values(files) as { name: string }[]).map((s) => [s.name, s]));
+
 /** Scenes made only of effects, from the repository's `scenes` folder. */
-export const SCENES: Record<string, unknown> = Object.fromEntries(
-  Object.values(import.meta.glob<{ name: string }>('../../../scenes/*.json', { eager: true, import: 'default' })).map((s) => [s.name, s]),
-);
+export const SCENES = named(import.meta.glob('../../../scenes/*.json', { eager: true, import: 'default' }));
+
+/** Finished pieces made from the pictures above. */
+export const PIECES = named(import.meta.glob('../../../scenes/pictures/*.json', { eager: true, import: 'default' }));

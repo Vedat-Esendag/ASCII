@@ -17,7 +17,7 @@ import {
 import { choices, colour, fixed, h, heading, hint, select, slider, textBox, toggle, type Control } from './dom';
 import { FONT_NAMES } from './fonts';
 import type { Preview } from './preview';
-import { layerName, store } from './state';
+import { layerName, store, type Asset } from './state';
 import type { Thumbs } from './thumbs';
 
 const done = (): void => store.settle();
@@ -126,9 +126,23 @@ const alone = (layer: LayerFile, more: Partial<SceneFile>, settings: LayerFile['
   };
 };
 
+/** Shows the plain picture, dimmed, until the one made of characters is ready. */
+function placeholder(canvas: HTMLCanvasElement, asset: Asset): void {
+  const [w, h] = [160, 120];
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const { width, height } = asset.image;
+  const scale = Math.max(w / width, h / height);
+  ctx.globalAlpha = 0.35;
+  ctx.drawImage(asset.original, (w - width * scale) / 2, (h - height * scale) / 2, width * scale, height * scale);
+}
+
 export class LookPanel extends Panel {
   private cards: { preset: LookPreset; canvas: HTMLCanvasElement; button: HTMLButtonElement }[] = [];
+  /** What the small pictures show now. */
   private pictured = '';
+  private asset: Asset | undefined;
 
   constructor(
     el: HTMLElement,
@@ -183,6 +197,8 @@ export class LookPanel extends Panel {
     // New small pictures only when what's in them has changed.
     const key = JSON.stringify([layer.asset, store.scene.frame, layer.settings.words, layer.settings.invert]);
     if (key === this.pictured) return;
+    if (asset !== this.asset || this.pictured === '') for (const { canvas } of this.cards) placeholder(canvas, asset);
+    this.asset = asset;
     this.pictured = key;
     for (const { preset, canvas } of this.cards) {
       this.thumbs.ask(canvas, () =>
@@ -347,6 +363,7 @@ export class AdjustPanel extends Panel {
 export class MotionPanel extends Panel {
   private cards: { name: string; canvas: HTMLCanvasElement; button: HTMLButtonElement }[] = [];
   private pictured = '';
+  private asset: Asset | undefined;
   private playing = 0;
 
   constructor(
@@ -397,10 +414,14 @@ export class MotionPanel extends Panel {
           const now = live();
           if (!now) return;
           for (const c of this.cards) c.button.setAttribute('aria-pressed', String(now.settings.motion === c.name));
+          const asset = store.assets.get(now.asset ?? '');
+          if (!asset) return;
           const key = JSON.stringify([now.asset, store.scene.frame, store.scene.look, { ...now.settings, motion: '' }]);
           if (key === this.pictured) return;
+          if (asset !== this.asset || this.pictured === '') for (const c of this.cards) placeholder(c.canvas, asset);
+          this.asset = asset;
           this.pictured = key;
-          for (const c of this.cards) this.thumbs.ask(c.canvas, () => this.example(c.name), 1);
+          for (const c of this.cards) void this.thumbs.ask(c.canvas, () => this.example(c.name), 1);
         },
       },
       ...specs.map(([key, spec]) => {

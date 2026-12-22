@@ -11,6 +11,11 @@ const shrink = (w: number, h: number, side: number): [number, number] => {
   return [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
 };
 
+const CAMERA: MediaStreamConstraints = {
+  video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+  audio: false,
+};
+
 /** Reads a picture file. Turned photos come out the right way up. */
 export async function decodeStill(blob: Blob): Promise<{ image: ImageLike; original: ImageBitmap }> {
   const full = await createImageBitmap(blob, { imageOrientation: 'from-image' });
@@ -38,11 +43,13 @@ export class FrameSource {
   private readonly canvas = new OffscreenCanvas(1, 1);
   private readonly ctx: OffscreenCanvasRenderingContext2D;
   private lastTime = -1;
+  private resting = false;
+  private waking = false;
 
   private constructor(
     video: HTMLVideoElement,
-    private readonly mirrored: boolean,
-    private readonly release: () => void,
+    /** True for a video file, which can be rewound. A camera can't. */
+    readonly isFile: boolean,
   ) {
     this.video = video;
     const ctx = this.canvas.getContext('2d', { willReadFrequently: true });
@@ -62,28 +69,19 @@ export class FrameSource {
       URL.revokeObjectURL(url);
       throw new Error("this browser can't play that video. Try an MP4 file");
     }
-    const source = new FrameSource(video, false, () => URL.revokeObjectURL(url));
+    const source = new FrameSource(video, true);
     source.capture(true);
     return source;
   }
 
   static async fromCamera(): Promise<FrameSource> {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
-      audio: false,
-    });
     const video = player();
-    video.srcObject = stream;
+    video.srcObject = await navigator.mediaDevices.getUserMedia(CAMERA);
     await ready(video);
     await video.play();
-    const source = new FrameSource(video, true, () => stream.getTracks().forEach((t) => t.stop()));
+    const source = new FrameSource(video, false);
     source.capture(true);
     return source;
-  }
-
-  /** True for a video file, which can be rewound. A camera can't. */
-  get isFile(): boolean {
-    return this.video.srcObject === null;
   }
 
   get duration(): number {
@@ -102,7 +100,8 @@ export class FrameSource {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    this.ctx.setTransform(this.mirrored ? -1 : 1, 0, 0, 1, this.mirrored ? w : 0, 0);
+    // A camera shows people the way a mirror does.
+    if (!this.isFile) this.ctx.setTransform(-1, 0, 0, 1, w, 0);
     this.ctx.drawImage(v, 0, 0, w, h);
 
     this.image.width = w;
@@ -142,11 +141,31 @@ export class FrameSource {
     return this.canvas.convertToBlob({ type: 'image/png' });
   }
 
-  dispose(): void {
+  /** For when nothing shows it: a video pauses, and a camera turns off. */
+  rest(): void {
+    this.resting = true;
     this.video.pause();
-    this.release();
-    this.video.removeAttribute('src');
-    this.video.srcObject = null;
+    for (const track of this.tracks) track.stop();
+  }
+
+  /** Turns a camera on again. Video files start with the preview. */
+  async wake(): Promise<void> {
+    this.resting = false;
+    if (this.isFile || this.waking || this.tracks.some((t) => t.readyState === 'live')) return;
+    this.waking = true;
+    try {
+      this.video.srcObject = await navigator.mediaDevices.getUserMedia(CAMERA);
+      if (this.resting) this.rest();
+      else await this.video.play();
+    } catch {
+      // The last frame stays.
+    } finally {
+      this.waking = false;
+    }
+  }
+
+  private get tracks(): MediaStreamTrack[] {
+    return (this.video.srcObject as MediaStream | null)?.getTracks() ?? [];
   }
 }
 

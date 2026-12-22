@@ -1,5 +1,5 @@
 import { CELL_H, CELL_W } from '@ascii-scene-studio/engine';
-import { MASK_SIZE, contentWindow, maskWeights, type Mask, type Window } from '@ascii-scene-studio/elements';
+import { contentWindow, maskWeights, type Mask, type Window } from '@ascii-scene-studio/elements';
 import type { Preview } from './preview';
 import { store } from './state';
 
@@ -30,7 +30,7 @@ export class View {
   private settle = 0;
   private readonly tint: CanvasRenderingContext2D;
   private readonly listeners: (() => void)[] = [];
-  private tinted = '';
+  showingMask = false;
 
   constructor(
     private readonly desk: HTMLElement,
@@ -170,10 +170,8 @@ export class View {
   showMask(mask: Mask | null): void {
     const { canvas } = this.tint;
     canvas.hidden = mask === null;
-    if (!mask) {
-      this.tinted = '';
-      return;
-    }
+    this.showingMask = mask !== null;
+    if (!mask) return;
     const { cols, rows } = this.preview.stage.grid;
     const weights = maskWeights(mask, cols, rows, this.window);
     canvas.width = cols;
@@ -184,10 +182,5 @@ export class View {
       image.data[i * 4 + 3] = Math.round((1 - weights[i]!) * 175);
     }
     this.tint.putImageData(image, 0, 0);
-    this.tinted = String(MASK_SIZE);
-  }
-
-  get showingMask(): boolean {
-    return this.tinted !== '';
   }
 }
