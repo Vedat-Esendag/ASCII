@@ -16,7 +16,7 @@ import { clamp01, rnd, type Element } from '../util';
 import { ALTS, Matcher } from './match';
 import { DEFAULT_LOOP, lineDirections, loopPhase, motionFrame, type Bounds, type MotionOptions, type Shift } from './motion';
 import { zonesOf, type Frame, type Zones } from './resample';
-import { applyTone, brightnessOf, findLevels, luma, type Levels, type ToneOptions } from './tone';
+import { NO_LEVELS, applyTone, brightnessOf, colorTone, findLevels, luma, type Levels, type ToneOptions } from './tone';
 
 export type PictureMode = 'glyphs' | 'pixels' | 'braille' | 'words';
 
@@ -137,6 +137,7 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
   const paper = luma(ground.r, ground.g, ground.b) > 0.5;
   const negative = paper !== o.invert;
   const tone: ToneOptions = { ...o.tone, darkLines: negative };
+  const toneOf = o.colors === 'original' ? (r: number, g: number, b: number) => colorTone(r, g, b, paper) : luma;
   const live = image.version !== undefined;
   const moving = o.motion.type !== 'Still' && o.motion.amount > 0;
 
@@ -151,7 +152,7 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
   /** Width / height of the image. A camera can be turned while it runs. */
   let shape = 0;
   let zones: Zones | null = null;
-  let levels: Levels = { lo: 0, hi: 1 };
+  let levels: Levels = NO_LEVELS;
   let lum: Float32Array = new Float32Array(0);
   let toned: Float32Array = new Float32Array(0);
   /** Average colour and tone around each zone, for moving pictures: r, g, b, tone. */
@@ -191,7 +192,7 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
     cols = nextCols;
     rows = nextRows;
     const next = zonesOf(image, cols, rows, space.frame);
-    const nextLum = brightnessOf(next);
+    const nextLum = brightnessOf(next, toneOf);
     const nextLevels = findLevels(nextLum, next.alpha);
     if (live && o.steady > 0 && zones && !resized) settle(next, nextLum, nextLevels);
     else {
@@ -241,7 +242,8 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
       for (let k = i * 3; k < i * 3 + 3; k++) rgb[k]! += (next.rgb[k]! - rgb[k]!) * a;
     }
     zones = { ...next, rgb };
-    levels = { lo: levels.lo + (nextLevels.lo - levels.lo) * 0.12, hi: levels.hi + (nextLevels.hi - levels.hi) * 0.12 };
+    const ease = (key: keyof Levels): number => levels[key] + (nextLevels[key] - levels[key]) * 0.12;
+    levels = { lo: ease('lo'), hi: ease('hi'), bend: ease('bend') };
   }
 
   function useCharset(next: Charset): void {
@@ -364,9 +366,13 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
     }
     if (o.saturation !== 1) {
       const l = luma(r, g, b);
-      r = clamp01(l + (r - l) * o.saturation);
-      g = clamp01(l + (g - l) * o.saturation);
-      b = clamp01(l + (b - l) * o.saturation);
+      const most = Math.max(r, g, b);
+      // Pale colours take most of the boost. Strong ones would only lose their detail.
+      const strong = most > 0 ? 1 - Math.min(r, g, b) / most : 0;
+      const k = o.saturation > 1 ? 1 + (o.saturation - 1) * (1 - 0.8 * strong) : o.saturation;
+      r = clamp01(l + (r - l) * k);
+      g = clamp01(l + (g - l) * k);
+      b = clamp01(l + (b - l) * k);
     }
     // Scale to full strength. The small constant keeps noise in near-black areas from turning into confetti.
     const calm = 0.07;
@@ -425,6 +431,14 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
     return out;
   }
 
+  /** Blocks cover their whole cell, so they can show a colour exactly. This makes up for what {@link colorTone} holds back. */
+  function solid(r: number, g: number, b: number): number {
+    if (o.colors !== 'original') return 1;
+    const need = paper ? 1 - Math.min(r, g, b) : Math.max(r, g, b);
+    const got = paper ? 1 - toneOf(r, g, b) : toneOf(r, g, b);
+    return got > 0.01 ? need / got : 1;
+  }
+
   /** Splits a cell into two colours and picks the block that separates them. */
   function drawPixels(out: Plate, i: number, set: Charset, loud: number): void {
     let mean = 0;
@@ -444,7 +458,7 @@ export function picture(image: ImageLike, o: PictureOptions, space: PictureSpace
         b += patch[k * 3 + 2]! * w;
       }
       inkFor(r, g, b, t);
-      const v = clamp01(t * loud);
+      const v = clamp01(t * loud * solid(r, g, b));
       quad[q * 4] = ground.r + (kr - ground.r) * v;
       quad[q * 4 + 1] = ground.g + (kg - ground.g) * v;
       quad[q * 4 + 2] = ground.b + (kb - ground.b) * v;

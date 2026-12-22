@@ -14,8 +14,8 @@ const PAPER = '#f1ebdd';
 export const LOOKS: LookPreset[] = [
   { name: 'Natural', picture: {}, look: {} },
   { name: 'Words', picture: { style: 'Words' }, look: {} },
-  { name: 'Stipple', picture: { style: 'Dots', fill: 0.25, shading: 0.1, saturation: 1.5 }, look: { glow: 0.3 } },
-  { name: 'Neon', picture: { edges: 0.97, saturation: 2.4, fill: 0, shading: 0, detail: 0 }, look: { background: '#030208', glow: 1.6 } },
+  { name: 'Stipple', picture: { style: 'Dots', fill: 0.25, shading: 0.1, saturation: 2 }, look: { glow: 0.3 } },
+  { name: 'Neon', picture: { edges: 0.97, saturation: 3, fill: 0, shading: 0, detail: 0 }, look: { background: '#030208', glow: 1.6 } },
   { name: 'Terminal', picture: { colors: 'One colour', ink: '#7cffb2', set: 'Classic', fill: 0.2 }, look: { background: '#020403', glow: 0.9, scanlines: 0.5, vignette: 0.6, font: 'VT323' } },
   { name: 'Sunset', picture: { colors: 'Gradient', low: '#3b1c8c', middle: '#e0457b', high: '#ffd166', fill: 0.5 }, look: { background: '#0a0414' } },
   { name: 'Ink', picture: { colors: 'One colour', ink: '#14110d', fill: 0.5, edges: 0.3, detail: 0.6 }, look: { background: PAPER, glow: 0, font: 'Courier Prime' } },
