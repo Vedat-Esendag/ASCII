@@ -117,6 +117,12 @@ export class Store {
     if (this.history.redo()) this.notify();
   }
 
+  /** Takes back a change that wasn't meant. Redo doesn't bring it back. */
+  drop(): void {
+    this.history.drop();
+    this.notify();
+  }
+
   /**
    * Opens another scene. Undo brings the old one back, unless it's a fresh
    * start. A song plays on, unless the scene comes with its own sound.

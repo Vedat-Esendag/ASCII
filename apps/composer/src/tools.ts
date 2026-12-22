@@ -8,9 +8,10 @@ import {
   type LayerFile,
   type Mark,
   type Mask,
+  type SceneFile,
   type Shape,
 } from '@ascii-scene-studio/elements';
-import { choices, colour, h, hint, icon, say, slider, type Control, type IconName } from './dom';
+import { choices, colour, h, hint, hush, icon, say, slider, type Control, type IconName } from './dom';
 import type { Preview } from './preview';
 import { newId, store } from './state';
 import type { Spot, View } from './view';
@@ -34,6 +35,8 @@ const AREA_TOOLS: ToolId[] = ['wand', 'brush', 'rectangle', 'ellipse'];
 interface Stroke {
   /** Every change of one stroke is a single step for undo. */
   key: string;
+  /** What it started from. */
+  scene: SceneFile;
   start: Spot;
   last: Spot;
   startX: number;
@@ -281,6 +284,7 @@ export class Tools {
     const spot = this.view.spot(e);
     this.stroke = {
       key: `stroke-${newId()}`,
+      scene: store.scene,
       start: spot,
       last: spot,
       startX: e.clientX,
@@ -338,8 +342,12 @@ export class Tools {
 
   /** Gives up on a stroke that turned out to be the start of a pinch. */
   private drop(): void {
+    const changed = this.stroke !== null && this.stroke.scene !== store.scene;
     this.stroke = null;
     store.settle();
+    if (!changed) return;
+    store.drop();
+    hush();
   }
 
   private panning(e: PointerEvent): boolean {

@@ -57,6 +57,14 @@ export class History<T> {
     return true;
   }
 
+  /** Takes the last step back for good, as if it never happened. */
+  drop(): void {
+    const back = this.past.pop();
+    if (back === undefined) return;
+    this.now = back;
+    this.lastKey = null;
+  }
+
   redo(): boolean {
     const next = this.future.pop();
     if (next === undefined) return false;

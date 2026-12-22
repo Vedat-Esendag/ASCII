@@ -134,14 +134,21 @@ body {
   margin-top: 8px;
 }
 
-#tool-options {
-  top: 8px;
-  left: 58px;
-  right: 10px;
+/* The two bars cover an enlarged picture where it passes under them. */
+#tool-options,
+#timeline {
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
+  background: var(--desk);
+}
+
+#tool-options {
+  top: 0;
   gap: 18px;
-  min-height: 32px;
+  min-height: 48px;
+  padding: 8px 10px 8px 58px;
 }
 
 #tool-options .field.slider {
@@ -187,12 +194,9 @@ body {
 }
 
 #timeline {
-  left: 10px;
-  right: 10px;
-  bottom: 8px;
-  display: flex;
-  align-items: center;
+  bottom: 0;
   gap: 4px;
+  padding: 8px 10px;
 }
 
 #timeline button {
@@ -628,6 +632,9 @@ dialog .hint {
 }
 
 #start-aside:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
   margin-top: 6px;
 }
 
@@ -763,9 +770,11 @@ dialog .hint {
   }
 
   #rail {
-    top: 4px;
-    left: 4px;
-    right: 4px;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 4px;
+    background: var(--desk);
     grid-auto-flow: column;
     justify-content: start;
     overflow: auto hidden;
@@ -782,9 +791,9 @@ dialog .hint {
   }
 
   #tool-options {
-    top: 50px;
-    left: 8px;
-    right: 0;
+    top: 48px;
+    min-height: 36px;
+    padding: 2px 8px;
     overflow: auto hidden;
     scrollbar-width: none;
   }
@@ -802,9 +811,7 @@ dialog .hint {
   }
 
   #timeline {
-    left: 4px;
-    right: 4px;
-    bottom: 4px;
+    padding: 4px;
   }
 
   #timeline :is(#compare span, #zoom-out, #zoom-in) {

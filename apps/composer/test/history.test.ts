@@ -51,6 +51,17 @@ describe('History', () => {
     expect(h.present).toBe('a');
   });
 
+  it('takes a step back for good', () => {
+    const h = new History('a');
+    h.push('b');
+    h.push('meant to be a pinch');
+    h.drop();
+    expect([h.present, h.canUndo, h.canRedo]).toEqual(['b', true, false]);
+    h.drop();
+    h.drop();
+    expect(h.present).toBe('a');
+  });
+
   it('keeps a limited number of steps', () => {
     const h = new History(0, 3);
     for (let i = 1; i <= 10; i++) h.push(i);

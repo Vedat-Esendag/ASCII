@@ -175,7 +175,7 @@ const RUNTIME = `(() => {
     s.imageSmoothingEnabled = false;
     s.drawImage(dots(fills, 4), 0, 0, width, height);
     s.drawImage(glyphs, 0, 0);
-    if (art.glow > 0) {
+    if (art.glow > 0 && 'filter' in s) {
       s.globalCompositeOperation = 'screen';
       s.globalAlpha = Math.min(1, art.glow * 0.5);
       s.filter = 'blur(' + h * 0.45 + 'px)';

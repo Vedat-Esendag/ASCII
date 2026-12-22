@@ -52,30 +52,40 @@ async function filesOf(scene: SceneFile): Promise<Map<string, SavedFile>> {
 // ---- Autosave ----
 
 const FILE = 'file:';
-let saved = new Set<string>();
 let timer = 0;
 let warned = false;
 
-const assetIds = (scene: SceneFile): Set<string> => new Set(scene.layers.flatMap((l) => (l.asset === undefined ? [] : [l.asset])));
+/** A piece that a link has pushed aside. */
+interface Aside {
+  /** The scene, as JSON. */
+  scene: string;
+  sound?: SavedFile;
+}
+
+/** Only the newest are kept. */
+const MAX_ASIDES = 5;
+
+const asides = async (): Promise<Aside[]> => (await work<Aside[]>('readonly', (s) => s.get('asides'))) ?? [];
+
+const assetIds = (scene: SceneFile): string[] => scene.layers.flatMap((l) => (l.asset === undefined ? [] : [l.asset]));
 
 async function autosave(): Promise<void> {
   const { scene, sound } = store;
   try {
     const files = await filesOf(scene);
-    const aside = await work<string>('readonly', (s) => s.get('aside'));
-    const wanted = new Set([...files.keys(), ...(aside ? assetIds(parseScene(JSON.parse(aside))) : [])]);
-    const keys = (await work<IDBValidKey[]>('readonly', (s) => s.getAllKeys())) ?? [];
+    const wanted = new Set([...files.keys(), ...(await asides()).flatMap((a) => assetIds(JSON.parse(a.scene) as SceneFile))]);
+    // Asked every time: the studio may be open twice, and each one clears up after itself.
+    const keys = new Set(await work<IDBValidKey[]>('readonly', (s) => s.getAllKeys()));
     await work('readwrite', (s) => {
-      for (const [id, file] of files) if (!saved.has(id)) s.put(file, FILE + id);
+      for (const [id, file] of files) if (!keys.has(FILE + id)) s.put(file, FILE + id);
       for (const key of keys) if (String(key).startsWith(FILE) && !wanted.has(String(key).slice(FILE.length))) s.delete(key);
       if (sound) s.put({ name: sound.name, blob: sound.blob, fromVideo: sound.fromVideo } satisfies SavedFile, 'sound');
       else s.delete('sound');
       s.put(JSON.stringify(sceneToJson(scene)), 'scene');
     });
-    saved = new Set(files.keys());
   } catch (e) {
     console.warn('Autosave failed', e);
-    if (!warned) say("This piece is too big to keep in the browser. Save a project file, so it isn't lost.", 'error');
+    if (!warned) say("This browser can't keep the piece for next time. Save a project file, so it isn't lost.", 'error');
     warned = true;
   }
 }
@@ -96,32 +106,28 @@ export function startAutosave(): void {
   });
 }
 
-/** Loads a saved piece, with its files. */
-async function load(key: 'scene' | 'aside'): Promise<SceneFile | null> {
-  const json = await work<string>('readonly', (s) => s.get(key));
-  if (!json) return null;
+/** Reads a saved scene, and brings back its files. */
+async function load(json: string): Promise<SceneFile> {
   const scene = parseScene(JSON.parse(json));
   for (const id of assetIds(scene)) {
+    if (store.assets.has(id)) continue;
     const file = await work<SavedFile>('readonly', (s) => s.get(FILE + id));
-    if (!file) continue;
-    if (!store.assets.has(id)) store.assets.set(id, await readAsset(file.blob, file.name, id));
-    saved.add(id);
+    if (file) store.assets.set(id, await readAsset(file.blob, file.name, id));
   }
   await loadSamplesOf(scene);
   return scene;
 }
 
-async function loadSound(key: 'sound' | 'aside-sound'): Promise<Sound | null> {
-  const file = await work<SavedFile>('readonly', (s) => s.get(key));
-  return file ? decodeSound(file.blob, file.name, file.fromVideo).catch(() => null) : null;
-}
+const loadSound = async (file: SavedFile | undefined): Promise<Sound | null> =>
+  file ? decodeSound(file.blob, file.name, file.fromVideo).catch(() => null) : null;
 
 /** Brings back the work from last time. False when there is none. */
 export async function restore(): Promise<boolean> {
   try {
-    const scene = await load('scene');
+    const json = await work<string>('readonly', (s) => s.get('scene'));
+    const scene = json ? await load(json) : null;
     if (!scene || scene.layers.length === 0) return false;
-    store.open(scene, { fresh: true, sound: await loadSound('sound') });
+    store.open(scene, { fresh: true, sound: await loadSound(await work<SavedFile>('readonly', (s) => s.get('sound'))) });
     return true;
   } catch (e) {
     console.warn('Could not restore the last piece', e);
@@ -131,33 +137,29 @@ export async function restore(): Promise<boolean> {
 
 /** Puts the saved work aside, so that opening a link doesn't overwrite it. */
 export async function setAside(): Promise<void> {
-  const json = await work<string>('readonly', (s) => s.get('scene')).catch(() => undefined);
-  if (!json || (JSON.parse(json) as SceneFile).layers.length === 0) return;
+  const scene = await work<string>('readonly', (s) => s.get('scene'));
+  if (!scene || (JSON.parse(scene) as SceneFile).layers.length === 0) return;
   const sound = await work<SavedFile>('readonly', (s) => s.get('sound'));
+  const list: Aside[] = [{ scene, ...(sound ? { sound } : {}) }, ...(await asides())];
   await work('readwrite', (s) => {
-    s.put(json, 'aside');
-    if (sound) s.put(sound, 'aside-sound');
-    else s.delete('aside-sound');
+    s.put(list.slice(0, MAX_ASIDES), 'asides');
     s.delete('scene');
     s.delete('sound');
   });
 }
 
-/** Name of the piece that was put aside, if there is one. */
-export async function asideName(): Promise<string | null> {
-  const json = await work<string>('readonly', (s) => s.get('aside')).catch(() => undefined);
-  return json ? (JSON.parse(json) as SceneFile).name : null;
-}
+/** Names of the pieces that were put aside, newest first. */
+export const asideNames = async (): Promise<string[]> =>
+  (await asides().catch(() => [])).map((a) => (JSON.parse(a.scene) as SceneFile).name);
 
-/** Goes back to the piece that was put aside. */
-export async function openAside(): Promise<void> {
-  const scene = await load('aside');
-  if (!scene) return;
-  const sound = await loadSound('aside-sound');
-  await work('readwrite', (s) => {
-    s.delete('aside');
-    s.delete('aside-sound');
-  });
+/** Goes back to a piece that was put aside. */
+export async function openAside(index: number): Promise<void> {
+  const list = await asides();
+  const [aside] = list.splice(index, 1);
+  if (!aside) return;
+  const scene = await load(aside.scene);
+  const sound = await loadSound(aside.sound);
+  await work('readwrite', (s) => s.put(list, 'asides'));
   store.open(scene, { sound });
 }
 

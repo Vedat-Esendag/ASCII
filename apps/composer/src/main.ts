@@ -1,6 +1,6 @@
 import './style.css';
 import { Preview, lettersIn } from './preview';
-import { asideName, openAside, openLink, openProject, projectFile, restore, setAside, shareLink, startAutosave } from './persist';
+import { asideNames, openAside, openLink, openProject, projectFile, restore, setAside, shareLink, startAutosave } from './persist';
 import { $, download, fillIcons, h, hush, icon, say } from './dom';
 import { decodeSound } from './audio';
 import { AdjustPanel, LookPanel, MotionPanel } from './panels';
@@ -50,7 +50,7 @@ async function run(): Promise<void> {
 
   // ---- Side panels ----
 
-  const start = new Start({ openProject, asideName, openAside });
+  const start = new Start({ openProject, asideNames, openAside });
   const addSong = (): void => start.pick(false, 'audio/*,video/*');
   const useVideoSound = async (): Promise<void> => {
     const asset = store.baseAsset;
@@ -363,6 +363,8 @@ async function run(): Promise<void> {
     });
   }
   startAutosave();
+  // A link pasted into the address bar of an open studio doesn't load the page again.
+  window.addEventListener('hashchange', () => void openLink());
   showTab(store.selected && store.selected.element !== 'picture' ? 'adjust' : 'look');
   follow();
   showPlaying();
