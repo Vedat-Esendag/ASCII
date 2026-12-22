@@ -9,7 +9,10 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/** Stamps one atlas glyph per grid cell, tinted by the cell's color. */
+/**
+ * Draws each cell: its fill, then its atlas glyph on top, tinted by the cell's
+ * color. The result is premultiplied, so any background can go behind it.
+ */
 export const GLYPH_FS = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
@@ -17,6 +20,7 @@ precision highp int;
 uniform sampler2D uAtlas;
 uniform sampler2D uCells;   // glyph lo, glyph hi, brightness, depth
 uniform sampler2D uColors;  // r, g, b
+uniform sampler2D uFills;   // r, g, b, cover
 uniform vec2 uResolution;   // target size in px
 uniform vec2 uOffset;       // grid origin in px, from the top left
 uniform vec2 uCellSize;     // px
@@ -36,22 +40,19 @@ void main() {
     return;
   }
 
+  vec4 fill = texelFetch(uFills, cell, 0);
   vec4 data = texelFetch(uCells, cell, 0);
   int glyph = int(data.r * 255.0 + 0.5) + int(data.g * 255.0 + 0.5) * 256;
-  if (glyph == 0) {
-    outColor = vec4(0.0);
-    return;
+  float coverage = 0.0;
+  if (glyph != 0) {
+    ivec2 slot = ivec2(glyph % uAtlasColumns, glyph / uAtlasColumns);
+    vec2 atlasPx = (vec2(slot) + fract(cellF)) * uCellSize;
+    coverage = texture(uAtlas, atlasPx / uAtlasSize).a;
   }
 
-  ivec2 slot = ivec2(glyph % uAtlasColumns, glyph / uAtlasColumns);
-  vec2 inCell = fract(cellF);
-  vec2 atlasPx = (vec2(slot) + inCell) * uCellSize;
-  float coverage = texture(uAtlas, atlasPx / uAtlasSize).a;
-
-  float brightness = data.b;
-  float depth = data.a;
-  vec3 color = texelFetch(uColors, cell, 0).rgb * brightness * (1.0 - uFog * depth);
-  outColor = vec4(color * coverage, 1.0);
+  vec3 color = texelFetch(uColors, cell, 0).rgb * data.b * (1.0 - uFog * data.a);
+  float under = fill.a * (1.0 - coverage);
+  outColor = vec4(fill.rgb * under + color * coverage, under + coverage);
 }`;
 
 /** Halves the image with a 4-tap box filter (13-tap would be smoother; this is plenty for text). */
@@ -85,7 +86,7 @@ void main() {
   outColor = sum;
 }`;
 
-/** Background, glyphs, glow and vignette, to the screen. */
+/** Background, cells, glow, scanlines and vignette, to the screen. */
 export const COMPOSITE_FS = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uScene;
@@ -96,23 +97,36 @@ uniform vec3 uBackground;
 uniform float uGlow;      // overall glow strength
 uniform float uGlowTight; // weight of the small, tight halo vs the wide one, 0..1
 uniform float uVignette;
+uniform float uScanlines;
+uniform float uLine;      // px between scanlines
 uniform vec2 uResolution;
 in vec2 vUv;
 out vec4 outColor;
 
 void main() {
-  vec3 scene = texture(uScene, vUv).rgb;
-  vec3 glow =
-      texture(uGlow0, vUv).rgb * (0.35 + 0.65 * uGlowTight) +
-      texture(uGlow1, vUv).rgb * 0.55 +
-      texture(uGlow2, vUv).rgb * (0.65 - 0.35 * uGlowTight);
+  vec4 scene = texture(uScene, vUv);
+  vec3 color = uBackground * (1.0 - scene.a) + scene.rgb;
+
+  if (uGlow > 0.0) {
+    vec3 glow =
+        texture(uGlow0, vUv).rgb * (0.35 + 0.65 * uGlowTight) +
+        texture(uGlow1, vUv).rgb * 0.55 +
+        texture(uGlow2, vUv).rgb * (0.65 - 0.35 * uGlowTight);
+    // Light adds up on a dark ground and means nothing on white paper.
+    float dark = 1.0 - dot(uBackground, vec3(0.2126, 0.7152, 0.0722));
+    // Eased and screened, so bright areas get richer instead of clipping to white.
+    vec3 light = 1.0 - exp(-glow * uGlow * dark);
+    color += light * (1.0 - color);
+  }
+
+  if (uScanlines > 0.0) {
+    float wave = 0.5 + 0.5 * cos(6.2831853 * gl_FragCoord.y / uLine);
+    color *= 1.0 - uScanlines * 0.55 * wave;
+  }
 
   vec2 c = vUv - 0.5;
   c.x *= uResolution.x / uResolution.y;
-  float vignette = 1.0 - uVignette * smoothstep(0.25, 1.1, length(c));
-
-  vec3 color = uBackground + scene + glow * uGlow;
-  color *= vignette;
+  color *= 1.0 - uVignette * smoothstep(0.25, 1.1, length(c));
 
   // Tiny dither so dark gradients don't band.
   float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
