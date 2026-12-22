@@ -14,17 +14,20 @@ Vedat asked for a look back at the tool, a swarm of agents to think about what i
 
 ## What was built
 
+![The same painting, opened in the old version and in this one, without changing any setting](images/before-after.webp)
+
 | Idea | Issue | What it does |
 | --- | --- | --- |
 | Sharper pictures | #42 | Picks characters by shape, evens out the light, keeps full colour behind the characters, and adds dots, blocks and drawn edges. |
 | Exports that match | #43 | One grid and one renderer for the page and every file. Any shape and size, MP4 with sound, GIF, PNG, web page, text. |
-| A real studio | #44 | Looks shown on your own picture, layers, undo, autosave, project files, links, compare, phone layout, and a gallery that is drawn live. |
+| A real studio | #44 | Looks shown on your own picture, autosave, project files, links, comparing with the original, and a phone layout. |
 | Pictures made of words | #45 | Your text fills the picture and can still be read. |
 | Steady characters | #46 | A cell keeps its character until another one fits clearly better. |
 | Areas, layers and undo | #35 | Colour wand, brush, rectangle and ellipse. An area follows the main picture until you change something in it. |
 | Editing by hand | #36 | Draw characters, erase, and write big or small text. |
 | Animation | #37 | Seven motions and four ways for a picture to arrive. All loops close without a cut. |
-| Blank page and export | #38 | Start from nothing, with 12 effects. All effects were redrawn at the new quality. |
+| Blank page and export | #38 | Start from nothing, with 12 effects. Export in six formats. |
+| Effects and gallery | #47 | Every effect is redrawn the way pictures are, mountains are new, and the gallery is drawn live. |
 
 ## Decisions
 
