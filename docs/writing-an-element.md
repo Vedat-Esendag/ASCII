@@ -1,85 +1,94 @@
-# Writing an element
+# Write your own effect
 
-An element is one small animated piece: snow, a moon, an aurora. You write it once, give it settings, and the composer shows sliders for those settings with no extra UI work.
+An element is one thing that draws on the grid, such as snow or a moon. You write a function and a list of settings. The studio puts it in the Add menu and makes the sliders.
 
-## The shape
+## Draw it
 
-An element is a function that draws into the grid for one moment in time:
+This one makes lanterns that rise and swing. It would live in `packages/elements/src/lanterns.ts`:
 
 ```ts
-import { CharGrid, hex, type Tick } from '@ascii-scene-studio/engine';
+import { flatShapes, hex, type GlyphSource } from '@ascii-scene-studio/engine';
+import { Light } from './light';
+import { rnd, wrap, type Element } from './util';
 
-export function sparkle({ count = 60, color = hex('#ffffff') } = {}) {
-  return (grid: CharGrid, tick: Tick): void => {
+export function lanterns({ count = 24, color = '#ffb454' } = {}, glyphs: GlyphSource = flatShapes): Element {
+  const c = hex(color);
+  const light = new Light(glyphs);
+
+  return (grid, { time }) => {
+    light.begin(grid);
     for (let i = 0; i < count; i++) {
-      // Use the time, not a stored state, so the same tick always draws the same frame.
-      const x = Math.floor(((i * 37) % grid.cols) + Math.sin(tick.time + i) * 2);
-      const y = Math.floor(((i * 17) % grid.rows));
-      grid.set(x, y, '*', color, 1, 0.5);
+      const x = rnd(i) + 0.02 * Math.sin(time + i);
+      const y = wrap(rnd(i + 100) - time * (0.04 + 0.05 * rnd(i + 200)), 1.2) - 0.1;
+      light.glow(x * grid.cols, y * grid.rows, grid.rows * 0.06, c, 1);
     }
+    light.end(grid);
   };
 }
 ```
 
-Three rules keep elements good:
+**A frame depends only on the time.** Work everything out from `tick.time`. Don't use `Math.random()`, the date, or anything remembered from the frame before, because exports and the timeline ask for frames in any order. `rnd(n)` gives a number from 0 to 1 that is always the same for the same `n`.
 
-- **Pure in time.** Draw from `tick.time`, never from random numbers or hidden state. Exports depend on this.
-- **Depth.** `grid.set(x, y, char, color, brightness, depth)` only lands if the depth is at least as near as what's there. Use depth 0 for the front and 1 for the back.
-- **Light marks.** Heavy characters (`#%@`) and solid blocks look blocky over big areas. Prefer `·:;+*` for light, moving things.
+**Sizes follow the grid.** A picture can be 40 or 300 characters wide, so measure in shares of `grid.cols` and `grid.rows`. A cell is 3 wide and 5 tall; multiply distances across by `CELL_ASPECT` (0.6) to keep circles round.
 
-## Register it
+## Ways to draw
 
-Add a definition to `packages/elements/src/builtin.ts`. Each setting says its label, range and default, so the page can build a slider and bad input is rejected:
+| Use | For |
+| --- | --- |
+| `Light` | Things that shine: stars, fire, aurora. Light from several sources adds up, and each cell gets a character with the right amount of ink. |
+| `Sketch` | Things with an outline: a moon, a mountain. You fill in 15 small tones per cell, and it finds the character with that shape. |
+| `still(draw)` | Things that never change. They are drawn once and then copied. |
+| `grid.set(x, y, char, color, brightness)` | Placing one character yourself. |
+| `grid.fill(x, y, color, alpha)` | The colour behind a character. |
+
+`glyphs` measures the ink of the current font. Pass it on to `Light` and `Sketch`, so the effect still looks right when someone changes the font.
+
+## Describe it
+
+Add a definition to `packages/elements/src/builtin.ts`:
 
 ```ts
-export const sparkleDef = defineElement({
-  id: 'sparkle',
-  name: 'Sparkle',
+export const lanternsDef = defineElement({
+  id: 'lanterns',
+  name: 'Lanterns',
   settings: {
-    count: num('Sparks', 60, 0, 500, 1),
-    depth: num('Depth', 0.5, 0, 1),
-    color: color('Color', '#ffffff'),
+    count: num('Lanterns', 24, 0, 200, 1),
+    color: color('Colour', '#ffb454'),
   },
-  create: (s) =>
-    sparkle({ count: Math.round(s.count as number), depth: s.depth as number, color: s.color as string }),
+  create: (s, ctx) => lanterns({ count: n(s, 'count'), color: c(s, 'color') }, ctx.glyphs),
 });
 ```
 
-Then export it from `packages/elements/src/index.ts`.
+Settings can be `num`, `color`, `choice`, `toggle` or `text`. `group` puts some of them under a heading, and `when` shows one only if another has a certain value. They are checked before `create` runs: numbers stay in their range, and a wrong type is refused.
 
-Settings are checked before `create` runs, so `create` can trust them. Numbers are clamped to their range, and colors must be hex.
+## Loops and sound
 
-## Use it in a scene
+You don't have to make an effect repeat. Near the end of a loop, the scene fades its beginning in over it.
 
-Scenes are JSON files in `scenes/`:
+While a song plays, `tick.level` holds its loudness from 0 to 1. Without one it's undefined, so write `tick.level ?? 0`.
+
+## Test it
+
+`packages/elements/test/effects.test.ts` finds every effect by itself. It checks that yours draws something, gives the same frame for the same moment, copes with any grid size, loops without a jump, and has no setting that does nothing.
+
+```bash
+npm run check
+```
+
+## Put it in a scene
 
 ```json
 {
   "format": "ascii-scene",
-  "version": 1,
-  "name": "Sparkles",
-  "layers": [{ "element": "sparkle", "settings": { "count": 120 } }]
+  "version": 2,
+  "name": "Lantern night",
+  "board": { "cols": 160, "aspect": 1.7778 },
+  "loop": 8,
+  "layers": [
+    { "element": "starfield" },
+    { "element": "lanterns", "settings": { "count": 40 } }
+  ]
 }
 ```
 
-Each layer can also set `opacity` (0 to 1), `blend` (`normal` or `add`), and `visible`.
-
-## Test it
-
-Add a test next to the others in `packages/elements/test/`. At minimum, check that it's deterministic and that it draws something:
-
-```ts
-const a = new CharGrid(60, 30);
-const b = new CharGrid(60, 30);
-sparkle({ count: 40 })(a, tick(1));
-sparkle({ count: 40 })(b, tick(1));
-expect(Array.from(a.cells).join()).toBe(Array.from(b.cells).join());
-```
-
-Then run `npm run check`.
-
-## Audio
-
-Pictures can be live. A video or webcam source sets `version` on its image each time the frame changes, so a photo layer resamples on the new frame. Still pictures leave `version` out.
-
-When a song plays, `tick.level` holds its loudness from 0 to 1. Use it to pulse with the music, the way the photo layer does. When there's no song, `level` is undefined, so treat it as 0.
+Save it in `scenes/` and the studio offers it as a starting point. Anything you leave out gets its default. Layers can also have an `opacity`, a `blend` (`normal` or `add`) and `visible`.

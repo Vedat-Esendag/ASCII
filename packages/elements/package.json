@@ -1,7 +1,7 @@
 {
   "name": "@ascii-scene-studio/elements",
   "version": "0.1.0",
-  "description": "Hand-coded animated ASCII elements and preset scenes.",
+  "description": "Pictures, effects, text and drawings made of characters, and the scene files that hold them.",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -241,3 +241,8 @@ export function say(message: string, kind: 'info' | 'error' = 'info'): void {
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(() => (el.hidden = true), kind === 'error' ? 9000 : 4000);
 }
+
+/** Takes the message away early, when it no longer applies. */
+export function hush(): void {
+  notice().hidden = true;
+}
