@@ -1,7 +1,7 @@
 import './style.css';
 import { Preview, lettersIn } from './preview';
 import { asideName, openAside, openLink, openProject, projectFile, restore, setAside, shareLink, startAutosave } from './persist';
-import { $, download, fillIcons, h, icon, say } from './dom';
+import { $, download, fillIcons, h, hush, icon, say } from './dom';
 import { decodeSound } from './audio';
 import { AdjustPanel, LookPanel, MotionPanel } from './panels';
 import { Exporter } from './export';
@@ -217,6 +217,7 @@ async function run(): Promise<void> {
     if (on) document.documentElement.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) void document.exitFullscreen();
     if (on) say('Click anywhere to go back.');
+    else hush();
   };
   $('#present').addEventListener('click', () => present(true));
   document.addEventListener('fullscreenchange', () => {

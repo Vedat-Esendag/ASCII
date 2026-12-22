@@ -1,7 +1,7 @@
 {
   "name": "@ascii-scene-studio/engine",
   "version": "0.1.0",
-  "description": "Core engine: character grid, WebGL2 glyph renderer with glow, fixed-step clock.",
+  "description": "The character grid, the WebGL2 renderer, the clock and the export formats.",
   "license": "MIT",
   "type": "module",
   "exports": {

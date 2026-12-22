@@ -145,7 +145,7 @@ body {
 }
 
 #tool-options .field.slider {
-  grid-template-columns: auto 96px 40px;
+  grid-template-columns: auto 96px 46px;
 }
 
 #tool-options .field.stack {
