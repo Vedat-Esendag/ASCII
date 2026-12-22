@@ -237,7 +237,7 @@ export const pictureDef = defineElement({
     }),
     ...group('Colour', {
       colors: choice('Colour', 'Original', ['Original', 'One colour', 'Gradient']),
-      saturation: when('colors', ['Original'], num('Saturation', 1.15, 0, 2.5)),
+      saturation: when('colors', ['Original'], num('Saturation', 1.6, 0, 3)),
       ink: when('colors', ['One colour'], color('Ink', '#f2efe6')),
       low: when('colors', ['Gradient'], color('Least ink', '#3b1c8c')),
       middle: when('colors', ['Gradient'], color('Middle', '#e0457b')),

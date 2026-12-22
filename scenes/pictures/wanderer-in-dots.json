@@ -7,6 +7,6 @@
   "loop": 8,
   "reveal": {"type": "Dissolve", "seconds": 2.5},
   "layers": [
-    {"element": "picture", "asset": "sample:wanderer", "settings": {"style": "Dots", "fill": 0.25, "shading": 0.1, "saturation": 1.5}}
+    {"element": "picture", "asset": "sample:wanderer", "settings": {"style": "Dots", "fill": 0.25, "shading": 0.1, "saturation": 2}}
   ]
 }

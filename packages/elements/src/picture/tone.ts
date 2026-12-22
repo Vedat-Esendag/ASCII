@@ -16,29 +16,46 @@ export interface ToneOptions {
   darkLines: boolean;
 }
 
-/** The darkest and brightest tones that matter, ignoring the last 1 % at each end. */
+/** How to stretch a picture's tones to the full range. */
 export interface Levels {
+  /** The darkest and brightest tones that matter, ignoring the last 1 % at each end. */
   lo: number;
   hi: number;
+  /** Power that lifts the middle tones after stretching, so a sunlit beach doesn't turn into dusk. 1 = none. */
+  bend: number;
 }
+
+export const NO_LEVELS: Levels = { lo: 0, hi: 1, bend: 1 };
 
 export const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-export function brightnessOf(z: Zones): Float32Array {
+/**
+ * How bright a colour counts as when the ink keeps that colour. A pure red is
+ * dark in grey, but a full cell of red ink is just what shows it. So strong
+ * colours count for more than their grey value: half that, half the ink they
+ * need. On paper the same goes for how dark they are.
+ */
+export const colorTone = (r: number, g: number, b: number, paper: boolean): number =>
+  (luma(r, g, b) + (paper ? Math.min(r, g, b) : Math.max(r, g, b))) / 2;
+
+/** One tone per zone, 0..1. */
+export function brightnessOf(z: Zones, tone: (r: number, g: number, b: number) => number = luma): Float32Array {
   const out = new Float32Array(z.width * z.height);
-  for (let i = 0; i < out.length; i++) out[i] = luma(z.rgb[i * 3]!, z.rgb[i * 3 + 1]!, z.rgb[i * 3 + 2]!);
+  for (let i = 0; i < out.length; i++) out[i] = tone(z.rgb[i * 3]!, z.rgb[i * 3 + 1]!, z.rgb[i * 3 + 2]!);
   return out;
 }
 
 export function findLevels(lum: Float32Array, alpha: Float32Array): Levels {
   const bins = new Uint32Array(256);
   let count = 0;
+  let sum = 0;
   for (let i = 0; i < lum.length; i++) {
     if (alpha[i]! < 0.5) continue;
     bins[Math.min(255, Math.floor(lum[i]! * 256))]!++;
+    sum += lum[i]!;
     count++;
   }
-  if (count === 0) return { lo: 0, hi: 1 };
+  if (count === 0) return NO_LEVELS;
   const at = (share: number): number => {
     let left = share * count;
     for (let i = 0; i < 256; i++) {
@@ -50,7 +67,12 @@ export function findLevels(lum: Float32Array, alpha: Float32Array): Levels {
   const lo = at(0.01);
   const hi = at(0.99);
   // A nearly flat picture has nothing to stretch, so it's left alone.
-  return hi - lo < 0.08 ? { lo: 0, hi: 1 } : { lo, hi };
+  if (hi - lo < 0.08) return NO_LEVELS;
+  const mean = sum / count;
+  const stretched = Math.min(0.98, Math.max(0.02, (mean - lo) / (hi - lo)));
+  // Most of the light that stretching takes away comes back in the middle tones.
+  const wanted = Math.min(0.98, Math.max(stretched, stretched + (mean - stretched) * 0.7));
+  return { lo, hi, bend: Math.log(wanted) / Math.log(stretched) };
 }
 
 /** Blurs with a running average, twice, which is close to a Gaussian and costs the same at any radius. */
@@ -147,7 +169,7 @@ export function applyTone(lum: Float32Array, z: Zones, levels: Levels, o: ToneOp
   const out = new Float32Array(lum.length);
   const lo = levels.lo * o.levels;
   const span = 1 - (1 - levels.hi) * o.levels - lo;
-  const gamma = 2 ** (-o.brightness * 1.6);
+  const gamma = 2 ** (-o.brightness * 1.6) * (1 + (levels.bend - 1) * o.levels);
   for (let i = 0; i < out.length; i++) {
     const v = clamp01((lum[i]! - lo) / span);
     out[i] = clamp01((v ** gamma - 0.5) * o.contrast + 0.5);
