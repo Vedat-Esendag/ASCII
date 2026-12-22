@@ -1,58 +1,54 @@
-import { CharGrid, hex, mix, noise3, type RGB, type Tick } from '@ascii-scene-studio/engine';
-import { clamp01, rampChar, smoothstep, type ColorInput } from './util';
+import { CELL_ASPECT, flatShapes, hex, mix, noise2, type GlyphSource } from '@ascii-scene-studio/engine';
+import { Light } from './light';
+import { clamp01, smoothstep, type Element } from './util';
 
 export interface AuroraOptions {
-  /** Color at the bottom of the curtains. Default a soft green. */
-  colorA?: ColorInput;
-  /** Color at the top of the curtains. Default a soft violet. */
-  colorB?: ColorInput;
-  /** How far down the screen the aurora reaches, 0..1. Default 0.5. */
+  /** Colour at the lower edge of the curtains. */
+  colorA?: string;
+  /** Colour at the top of the curtains. */
+  colorB?: string;
+  /** How far down the sky the curtains reach, 0..1. */
   height?: number;
-  /** Wave speed multiplier. Default 1. */
+  /** 1 = as in nature. */
   speed?: number;
-  /** Brightness multiplier, 0..3. Default 1.6. */
+  /** Brightness, 0..3. */
   intensity?: number;
-  /** Depth of the aurora, 0..1. Default 0.8. */
-  depth?: number;
 }
 
-// Light marks only. Heavy characters (#, %, @) and solid blocks make the aurora look blocky.
-const RAMP = '·:;+';
+const CURTAINS = 3;
 
 /**
- * Curtains of light: slow waves across the sky, thin tall rays inside them,
- * and a small per-cell shimmer so flat areas don't turn into bands. Color
- * shifts from green at the bottom to violet at the top.
+ * Curtains of light. Each has a sharp lower edge that folds slowly, and thin
+ * tall rays that rise from it and fade.
  */
-export function aurora({
-  colorA = hex('#3dffb0'),
-  colorB = hex('#9d7bff'),
-  height = 0.5,
-  speed = 1,
-  intensity = 1.6,
-  depth = 0.8,
-}: AuroraOptions = {}) {
-  const a: RGB = typeof colorA === 'string' ? hex(colorA) : colorA;
-  const b: RGB = typeof colorB === 'string' ? hex(colorB) : colorB;
+export function aurora(
+  { colorA = '#3dffb0', colorB = '#9d7bff', height = 0.5, speed = 1, intensity = 1.6 }: AuroraOptions = {},
+  glyphs: GlyphSource = flatShapes,
+): Element {
+  const a = hex(colorA);
+  const b = hex(colorB);
+  const light = new Light(glyphs, 0.6);
 
-  return (grid: CharGrid, tick: Tick): void => {
+  return (grid, tick) => {
     const t = tick.time * speed;
-    const bottom = Math.max(1, Math.floor(grid.rows * clamp01(height)));
-
-    for (let y = 0; y < bottom; y++) {
-      const up = 1 - y / bottom; // 1 at the top of the band, 0 at the bottom
-      const fade = Math.pow(up, 1.1);
+    light.begin(grid);
+    for (let s = 0; s < CURTAINS; s++) {
       for (let x = 0; x < grid.cols; x++) {
-        const wave = noise3(x * 0.035, t * 0.1, 1.3);
-        const rays = noise3(x * 0.22, y * 0.05, t * 0.3 + 7);
-        const shimmer = noise3(x * 0.6, y * 0.3, t * 0.8 + 3);
-        const curtain = smoothstep(0.3, 0.72, wave * 0.5 + rays * 0.5);
-        const level = curtain * (0.75 + 0.25 * shimmer) * fade * intensity;
-        if (level < 0.14) continue;
-
-        const hue = clamp01(noise3(x * 0.02, t * 0.05, 9) * 0.6 + up * 0.5);
-        grid.set(x, y, rampChar(RAMP, level), mix(a, b, hue), 0.25 + 0.75 * clamp01(level), depth);
+        const u = (x * CELL_ASPECT) / grid.rows; // in heights of the board, so rays keep their width
+        const patch = noise2(u * 2.3 + s * 11.7 - t * 0.04, t * 0.09 + s * 5);
+        const ray = noise2(u * 30 + s * 31.3 + t * 0.22, t * 0.4 + s * 3);
+        const power = intensity * smoothstep(0.32, 0.78, patch) * (0.16 + 0.75 * ray ** 2);
+        if (power < 0.02) continue;
+        const edge = height * (0.5 + 0.62 * noise2(u * 1.2 + s * 7.3 + t * 0.03, t * 0.08 + s * 9));
+        const tall = height * (0.4 + 0.6 * ray);
+        for (let y = 0; y < grid.rows; y++) {
+          const up = edge - (y + 0.5) / grid.rows;
+          if (up < -0.1) break;
+          const level = power * (up < 0 ? Math.exp(up * 48) : Math.exp((-up / tall) * 2.4));
+          if (level > 0.012) light.add(x, y, mix(a, b, clamp01((up / tall) * 1.1)), level);
+        }
       }
     }
+    light.end(grid);
   };
 }

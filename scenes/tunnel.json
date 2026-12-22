@@ -1,8 +1,11 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Tunnel",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#020308", "glow": 1.1},
+  "loop": 6,
   "layers": [
-    { "element": "tunnel", "settings": { "rings": 9, "speed": 1.1 } }
+    {"element": "tunnel", "settings": {"rings": 8, "speed": 1}}
   ]
 }

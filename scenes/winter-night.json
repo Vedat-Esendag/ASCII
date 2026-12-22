@@ -1,33 +1,15 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Winter night",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#020308", "glow": 0.9},
+  "loop": 10,
   "layers": [
-    {
-      "element": "starfield",
-      "settings": {
-        "count": 180,
-        "depth": 0.92
-      }
-    },
-    {
-      "element": "aurora",
-      "settings": {
-        "depth": 0.8
-      }
-    },
-    {
-      "element": "moon",
-      "settings": {
-        "depth": 0.7
-      }
-    },
-    {
-      "element": "snow",
-      "settings": {
-        "amount": 160,
-        "depth": 0.05
-      }
-    }
+    {"element": "starfield", "settings": {"count": 200, "haze": 0.2}},
+    {"element": "aurora", "settings": {"height": 0.55, "intensity": 1.5}},
+    {"element": "moon", "settings": {"x": 0.8, "y": 0.2, "radius": 0.075}},
+    {"element": "mountains", "settings": {"height": 0.52, "ranges": 3, "snow": 0.5, "rough": 0.85, "rock": "#3f5f9c", "seed": 6}},
+    {"element": "snow", "settings": {"amount": 190}}
   ]
 }

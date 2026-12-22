@@ -1,0 +1,10 @@
+{
+  "format": "ascii-scene",
+  "version": 2,
+  "name": "A pearl earring in words",
+  "board": {"cols": 120, "aspect": 0.845},
+  "loop": 4,
+  "layers": [
+    {"element": "picture", "asset": "sample:pearl", "settings": {"style": "Words", "words": "She turned around once and the whole room went quiet, blue and gold and one small light at her ear.", "motion": "Shimmer", "amount": 0.35}}
+  ]
+}

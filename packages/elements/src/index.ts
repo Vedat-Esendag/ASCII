@@ -1,8 +1,10 @@
 export { aurora, type AuroraOptions } from './aurora';
 export { moon, type MoonOptions } from './moon';
+export { mountains, type MountainsOptions } from './mountains';
 export { snow, type SnowOptions } from './snow';
 export { starfield, type StarfieldOptions } from './starfield';
-export { plasma, tunnel, matrix, sparks, waves } from './motion';
+export { matrix, plasma, sparks, tunnel, waves } from './motion';
+export { Light, Sketch, still } from './light';
 export { rain, type RainOptions } from './rain';
 export { fireflies, type FirefliesOptions } from './fireflies';
 export * from './builtin';

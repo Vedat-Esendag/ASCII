@@ -1,47 +1,32 @@
-import { CharGrid, hex, type RGB, type Tick } from '@ascii-scene-studio/engine';
-import { rnd, wrap, type ColorInput } from './util';
+import { hex } from '@ascii-scene-studio/engine';
+import { rnd, wrap, type Element } from './util';
 
 export interface SnowOptions {
-  /** Number of flakes. Default 140. */
+  /** Number of flakes. */
   amount?: number;
-  /** Sideways drift in cells per second. Default 1.5. */
+  /** Sideways drift in columns per second. */
   wind?: number;
-  /** Fall speed in cells per second for the nearest flakes. Default 4. */
+  /** Fall speed in rows per second for the nearest flakes. */
   speed?: number;
-  /** Flake color. Default a cool white. */
-  color?: ColorInput;
-  /** Nearest depth, 0..1. Flakes spread from here to `depth + 0.3`. Default 0.05. */
-  depth?: number;
+  color?: string;
 }
 
 /**
- * Falling flakes with depth. Near flakes are bigger, brighter and faster; far
- * flakes are small and dim. Positions come from time alone, so the same tick
- * always gives the same frame.
+ * Falling flakes. Near ones are bigger, brighter and faster. Positions come
+ * from time alone, so the same moment always gives the same frame.
  */
-export function snow({
-  amount = 140,
-  wind = 1.5,
-  speed = 4,
-  color = hex('#f4f8ff'),
-  depth = 0.05,
-}: SnowOptions = {}) {
-  const c: RGB = typeof color === 'string' ? hex(color) : color;
+export function snow({ amount = 140, wind = 1.5, speed = 4, color = '#f4f8ff' }: SnowOptions = {}): Element {
+  const c = hex(color);
 
-  return (grid: CharGrid, tick: Tick): void => {
+  return (grid, tick) => {
     const { cols, rows } = grid;
+    // Far flakes first, so near ones end up in front.
     for (let i = 0; i < amount; i++) {
-      const z = rnd(i + 5000); // 0 = nearest, 1 = farthest of the band
-      const d = depth + 0.3 * z;
-      const nearness = 1 - z;
-      const fall = speed * (0.45 + 0.9 * nearness);
-      const drift = wind * (0.5 + nearness);
-
-      const x = wrap(rnd(i + 1) * cols + tick.time * drift + Math.sin(tick.time * 0.7 + i) * 1.5, cols);
-      const y = wrap(rnd(i + 2) * rows + tick.time * fall, rows);
-
-      const ch = nearness > 0.5 ? '•' : nearness > 0.2 ? '·' : '.';
-      grid.set(Math.floor(x), Math.floor(y), ch, c, 0.6 + 0.4 * nearness, d);
+      const near = i / amount;
+      const drift = wind * (0.5 + near) * tick.time + Math.sin(tick.time * 0.7 + i) * 1.5;
+      const x = wrap(rnd(i + 1) * cols + drift, cols);
+      const y = wrap(rnd(i + 2) * rows + tick.time * speed * (0.45 + 0.9 * near), rows);
+      grid.set(x, y, near > 0.85 ? '●' : near > 0.5 ? '•' : near > 0.2 ? '·' : '.', c, 0.45 + 0.55 * near);
     }
   };
 }

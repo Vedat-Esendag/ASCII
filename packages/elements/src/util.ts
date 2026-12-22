@@ -1,4 +1,4 @@
-import type { CharGrid, RGB, Tick } from '@ascii-scene-studio/engine';
+import type { CharGrid, Tick } from '@ascii-scene-studio/engine';
 
 /** A drawable element: writes into the grid for one tick. Must be pure. */
 export interface Element {
@@ -22,11 +22,3 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
 }
-
-/** Pick a character from a ramp by intensity 0..1. */
-export function rampChar(ramp: string, intensity: number): string {
-  const i = Math.min(ramp.length - 1, Math.floor(clamp01(intensity) * ramp.length));
-  return ramp.charAt(i);
-}
-
-export type ColorInput = RGB | string;

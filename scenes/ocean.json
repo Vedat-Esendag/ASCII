@@ -1,10 +1,13 @@
 {
   "format": "ascii-scene",
-  "version": 1,
+  "version": 2,
   "name": "Ocean",
+  "board": {"cols": 150, "aspect": 1.7778},
+  "look": {"background": "#020308", "glow": 0.9},
+  "loop": 8,
   "layers": [
-    { "element": "starfield", "settings": { "count": 120, "depth": 0.95 } },
-    { "element": "moon", "settings": { "x": 0.7, "y": 0.2, "radius": 0.06 } },
-    { "element": "waves", "settings": { "speed": 0.9, "level": 0.6 } }
+    {"element": "starfield", "settings": {"count": 160, "haze": 0.25}},
+    {"element": "moon", "settings": {"x": 0.68, "y": 0.24, "radius": 0.09}},
+    {"element": "waves", "settings": {"level": 0.52, "shine": 0.8, "shineX": 0.68}}
   ]
 }
