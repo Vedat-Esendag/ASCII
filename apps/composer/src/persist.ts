@@ -1,6 +1,7 @@
 import { parseScene, sceneToJson, type SceneFile } from '@ascii-scene-studio/elements';
 import { decodeSound, type Sound } from './audio';
 import { say } from './dom';
+import { packScene, unpackScene } from './link';
 import { sampleFor } from './samples';
 import { loadSamplesOf, readAsset } from './start';
 import { store, type Asset } from './state';
@@ -224,18 +225,6 @@ export async function openProject(file: Blob): Promise<void> {
 
 // ---- Links ----
 
-const toUrl = (bytes: Uint8Array): string => {
-  let text = '';
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-
-const fromUrl = (text: string): Uint8Array<ArrayBuffer> =>
-  Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-
-const pipe = async (bytes: Uint8Array<ArrayBuffer>, through: CompressionStream | DecompressionStream): Promise<Uint8Array> =>
-  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(through)).arrayBuffer());
-
 /** Longer addresses get cut off by some chat apps. */
 const MAX_LINK = 24_000;
 
@@ -243,20 +232,16 @@ const MAX_LINK = 24_000;
 export async function shareLink(): Promise<{ url: string; complete: boolean }> {
   const { scene } = store;
   const complete = scene.layers.every((l) => l.asset === undefined || sampleFor(l.asset));
-  const bytes = new TextEncoder().encode(JSON.stringify(sceneToJson(scene)));
-  const code = toUrl(await pipe(bytes, new CompressionStream('deflate-raw')));
+  const code = await packScene(scene);
   if (code.length > MAX_LINK) throw new Error('it has too many areas or drawn characters for a link. Save a project file instead');
-  return { url: `${location.origin}${location.pathname}#s=${code}`, complete };
+  return { url: `${location.origin}${location.pathname}#${code}`, complete };
 }
 
-/** Opens the scene in the page's address, if there is one. Links from earlier versions work too. */
+/** Opens the scene in the page's address, if there is one. */
 export async function openLink(): Promise<boolean> {
-  const [, kind, code] = /(s|scene)=([^&]+)/.exec(location.hash) ?? [];
-  if (!code) return false;
   try {
-    const bytes = fromUrl(code);
-    const text = new TextDecoder().decode(kind === 's' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes);
-    const scene = parseScene(JSON.parse(text));
+    const scene = await unpackScene(location.hash);
+    if (!scene) return false;
     await loadSamplesOf(scene);
     await setAside().catch(() => {});
     store.open(scene, { fresh: true });
