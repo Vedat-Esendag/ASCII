@@ -1,4 +1,4 @@
-import { CharGrid, hex, noise2, type RGB, type Tick } from '@ascii-scene-studio/engine';
+import { CELL_ASPECT, CharGrid, hex, noise2, type RGB, type Tick } from '@ascii-scene-studio/engine';
 import type { ColorInput } from './util';
 
 export interface MoonOptions {
@@ -35,8 +35,8 @@ export function moon({
     const reach = Math.ceil(r * 1.35);
 
     for (let py = Math.floor(cy - reach); py <= Math.ceil(cy + reach); py++) {
-      for (let px = Math.floor(cx - reach * 2); px <= Math.ceil(cx + reach * 2); px++) {
-        const dx = (px + 0.5 - cx) * 0.5;
+      for (let px = Math.floor(cx - reach / CELL_ASPECT); px <= Math.ceil(cx + reach / CELL_ASPECT); px++) {
+        const dx = (px + 0.5 - cx) * CELL_ASPECT;
         const dy = py + 0.5 - cy;
         const d = Math.hypot(dx, dy) / r;
         if (d >= 1.35) continue;

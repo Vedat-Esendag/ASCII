@@ -2,28 +2,30 @@ export { aurora, type AuroraOptions } from './aurora';
 export { moon, type MoonOptions } from './moon';
 export { snow, type SnowOptions } from './snow';
 export { starfield, type StarfieldOptions } from './starfield';
-export {
-  asciiImageDef,
-  auroraDef,
-  firefliesDef,
-  matrixDef,
-  moonDef,
-  photoDef,
-  plasmaDef,
-  rainDef,
-  snowDef,
-  sparksDef,
-  starfieldDef,
-  tunnelDef,
-  wavesDef,
-} from './builtin';
 export { plasma, tunnel, matrix, sparks, waves } from './motion';
 export { rain, type RainOptions } from './rain';
 export { fireflies, type FirefliesOptions } from './fireflies';
-export { photo, type PhotoOptions } from './photo';
-export { asciiImage, type ConvertOptions } from './convert';
-export { suggestLayers, type LayerSuggestion } from './suggest';
+export * from './builtin';
+export { picture, type PictureMode, type PictureOptions, type PictureSpace } from './picture/picture';
+export { MOTIONS, type MotionName, type MotionOptions } from './picture/motion';
+export { DEFAULT_FRAME, boardAspect, windowFor, type Frame, type Window } from './picture/resample';
+export { textLayer, type Letterer, type TextOptions } from './text';
+export { LOOKS, applyLook, boardLook, findLook, type LookPreset } from './looks';
+export { emptyPaint, paintLayer, resizePaint, type Mark, type Paint } from './paint';
 export {
+  MASK_SIZE,
+  drawShape,
+  emptyMask,
+  maskWeights,
+  packMask,
+  selectSimilar,
+  unpackMask,
+  type Mask,
+  type Shape,
+} from './mask';
+export { REVEALS, applyReveal, revealAt, type Reveal, type RevealName } from './reveal';
+export {
+  applies,
   color,
   choice,
   text,
@@ -33,7 +35,9 @@ export {
   listElementDefs,
   num,
   resolveSettings,
+  type BuildContext,
   type ElementDef,
+  type ImageLike,
   type NumberSpec,
   type ColorSpec,
   type ChoiceSpec,
@@ -43,6 +47,23 @@ export {
   type SettingSpec,
   type SettingValue,
 } from './registry';
-export { buildScene, parseScene, type LayerFile, type SceneFile, type Blend } from './scene';
+export {
+  DEFAULT_LOOK,
+  basePicture,
+  blankScene,
+  buildScene,
+  composite,
+  contentWindow,
+  newLayer,
+  parseScene,
+  renderSettings,
+  sceneToJson,
+  type Blend,
+  type Board,
+  type LayerCache,
+  type LayerFile,
+  type Look,
+  type SceneEnv,
+  type SceneFile,
+} from './scene';
 export type { Element } from './util';
-export type { BuildContext, ImageLike } from './registry';

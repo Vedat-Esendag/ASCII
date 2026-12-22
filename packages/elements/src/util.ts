@@ -1,7 +1,11 @@
 import type { CharGrid, RGB, Tick } from '@ascii-scene-studio/engine';
 
 /** A drawable element: writes into the grid for one tick. Must be pure. */
-export type Element = (grid: CharGrid, tick: Tick) => void;
+export interface Element {
+  (grid: CharGrid, tick: Tick): void;
+  /** True when it draws the same thing at every moment, so an idle page can stop drawing. */
+  still?: boolean;
+}
 
 /** Deterministic pseudo-random value in 0..1 for an integer seed. */
 export function rnd(n: number): number {
