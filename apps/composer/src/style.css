@@ -11,6 +11,14 @@ body {
 
 /* ---- Top bar ---- */
 
+/* Over the desk, so that their thin line shows. Grey needs none: there the tones differ enough. */
+#bar,
+#side {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
 #bar {
   grid-area: bar;
   display: flex;
@@ -62,6 +70,7 @@ body {
   left: 0;
   transform-origin: 0 0;
   background: #000;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 #board canvas {
@@ -184,7 +193,7 @@ body {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: #c9c9c9;
+  color: var(--soft);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -220,7 +229,7 @@ body {
 #clock {
   min-width: 82px;
   font-variant-numeric: tabular-nums;
-  color: #c9c9c9;
+  color: var(--soft);
 }
 
 #timeline.still :is(#play, #scrub, #clock) {
@@ -276,29 +285,29 @@ body {
 
 #welcome button {
   min-height: 36px;
-  background: #e4e4e4;
+  background: color-mix(in srgb, var(--block) 89%, var(--on-block));
 }
 
 #welcome button:hover {
-  background: #cfcfcf;
+  background: color-mix(in srgb, var(--block) 81%, var(--on-block));
 }
 
 #welcome button.solid {
-  background: #000;
-  color: #fff;
+  background: var(--on-block);
+  color: var(--block);
 }
 
 #welcome button.solid:hover {
-  background: #333;
+  background: color-mix(in srgb, var(--block) 20%, var(--on-block));
 }
 
 #welcome :focus-visible {
-  outline-color: #000;
+  outline-color: var(--on-block);
 }
 
 #welcome .small {
   font-size: 13px;
-  color: #555;
+  color: color-mix(in srgb, var(--block) 33%, var(--on-block));
 }
 
 /* Only the picture. */
@@ -350,7 +359,7 @@ body.present #desk #board {
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #555 transparent;
+  scrollbar-color: var(--track) transparent;
 }
 
 .panel h3 {
@@ -415,7 +424,7 @@ body.present #desk #board {
   flex-direction: column;
   max-height: 34%;
   padding: 0 14px 12px;
-  background: #242424;
+  background: var(--sunken);
 }
 
 #panel-layers header {
@@ -444,7 +453,7 @@ body.present #desk #board {
   margin: 0 -14px;
   overflow: hidden auto;
   scrollbar-width: thin;
-  scrollbar-color: #555 transparent;
+  scrollbar-color: var(--track) transparent;
 }
 
 #layers .hint {
@@ -547,6 +556,7 @@ body.present #desk #board {
   background: var(--raised);
   color: inherit;
   border: 0;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 #add-menu:popover-open {
@@ -578,6 +588,7 @@ dialog {
   background: var(--chrome);
   color: inherit;
   border: 0;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 dialog::backdrop {
@@ -713,14 +724,18 @@ dialog .hint {
   color: var(--quiet);
 }
 
+#colours .label {
+  display: none;
+}
+
 #drop {
   position: fixed;
   inset: 0;
   z-index: 10;
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 92%);
-  color: #000;
+  background: color-mix(in srgb, var(--block) 92%, transparent);
+  color: var(--on-block);
   font-size: 46px;
   font-weight: 850;
   letter-spacing: -0.035em;
@@ -733,6 +748,12 @@ dialog .hint {
   max-width: 460px;
   padding: 24px;
   font-size: 16px;
+}
+
+/* Phones have no room for the question mark in the top bar. */
+#start-help {
+  display: none;
+  margin-top: 20px;
 }
 
 /* ---- Small screens ---- */
@@ -761,6 +782,10 @@ dialog .hint {
   .brand span,
   #help-open {
     display: none;
+  }
+
+  #start-help {
+    display: inline-flex;
   }
 
   #desk {
