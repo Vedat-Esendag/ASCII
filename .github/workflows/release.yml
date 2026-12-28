@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, such as 0.4.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the version number
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a number such as 0.4.0"; exit 1; }'
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Pack the built studio
+        run: cd apps/composer/dist && zip -qr "$GITHUB_WORKSPACE/ascii-studio-$VERSION.zip" .
+      - name: Publish the release
+        run: gh release create "v$VERSION" "ascii-studio-$VERSION.zip" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
