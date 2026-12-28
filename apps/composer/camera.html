@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Camera, ASCII Studio</title>
-    <meta name="description" content="Your camera, drawn in living characters that you can push, gather and throw with your hands. Nothing leaves your device." />
+    <meta name="description" content="Step into a world made of characters, and push, grab, throw and tear it with your bare hands. Nothing leaves your device." />
     <meta property="og:title" content="ASCII Studio camera" />
-    <meta property="og:description" content="Your camera, drawn in characters that you can touch." />
+    <meta property="og:description" content="Step into a world made of characters, and break it with your hands." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://vedat-esendag.github.io/ASCII/camera.html" />
     <meta property="og:image" content="https://vedat-esendag.github.io/ASCII/card.jpg" />
@@ -33,15 +33,19 @@
     </header>
 
     <section id="intro" aria-labelledby="intro-title">
-      <h1 id="intro-title">Touch the picture.</h1>
-      <p>Turn on your camera to see yourself in characters, then move them with your bare hands. Try it now: move the mouse over the picture, or press and hold.</p>
+      <h1 id="intro-title">Step into the picture.</h1>
+      <p>Turn on your camera and you're standing in a world made of characters. You stay whole. The world bends around you, and breaks in your hands.</p>
       <dl>
         <dt>Open hand</dt>
-        <dd>pushes the characters aside</dd>
+        <dd>pushes the world aside</dd>
         <dt>Pinch or fist</dt>
-        <dd>gathers them up</dd>
+        <dd>grabs a piece of it</dd>
         <dt>Let go</dt>
-        <dd>and they fly</dd>
+        <dd>and it flies</dd>
+        <dt>Thrust a palm</dt>
+        <dd>sends out a shock wave</dd>
+        <dt>Pull two fists apart</dt>
+        <dd>tears it open to the next world</dd>
       </dl>
       <button type="button" id="camera-on" class="solid" data-icon="camera"><span>Turn on the camera</span></button>
       <p class="small">The camera picture stays on your device.</p>
@@ -50,7 +54,8 @@
     <div id="dock" class="tools">
       <div id="looks" role="radiogroup" aria-label="Look"></div>
       <div id="controls">
-        <label>Place <select id="place"></select></label>
+        <label>World <select id="place"></select></label>
+        <button type="button" id="next" title="Break this world and go to the next (N)">Next world</button>
         <label>Feel <select id="feel"></select></label>
         <label>Detail <select id="detail"></select></label>
         <label>Shape <select id="shape"></select></label>

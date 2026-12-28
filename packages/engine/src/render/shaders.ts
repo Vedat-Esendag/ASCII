@@ -57,8 +57,8 @@ void main() {
 
 /**
  * Places one quad per cell, for characters that have left their cells. Drawn
- * twice: first every fill, which stays home and fades as its character leaves,
- * then every character, on top of all fills.
+ * in parts: first every fill, which stays home and fades as its character
+ * leaves, then the characters, and last the ones that are held.
  */
 export const LOOSE_VS = /* glsl */ `#version 300 es
 precision highp float;
@@ -67,13 +67,13 @@ precision highp int;
 uniform sampler2D uCells;
 uniform sampler2D uColors;
 uniform sampler2D uFills;
-uniform sampler2D uPose;    // shift across, shift down (in cell widths), turn, heat
+uniform sampler2D uPose;    // shift across, shift down (in cell widths), turn, heat (2 more when held)
 uniform vec2 uResolution;
 uniform vec2 uOffset;
 uniform vec2 uCellSize;
 uniform ivec2 uGridSize;
 uniform int uAtlasColumns;
-uniform bool uLetters;      // false = fills, true = characters
+uniform int uPart;          // 0 = fills, 1 = free characters, 2 = held ones
 uniform float uFog;
 
 out vec2 vCorner;
@@ -91,17 +91,19 @@ void main() {
   vSlot = vec2(float(glyph % uAtlasColumns), float(glyph / uAtlasColumns));
   vec2 px = uOffset + (vec2(cell) + corner) * uCellSize;
 
-  if (uLetters) {
-    if (glyph == 0) {
+  if (uPart > 0) {
+    bool held = pose.w > 1.5;
+    float heat = held ? pose.w - 2.0 : pose.w;
+    if (glyph == 0 || held != (uPart == 2)) {
       gl_Position = vec4(2.0, 2.0, 0.0, 1.0); // nothing to see
       return;
     }
     // Moving characters light up and grow a little.
-    vec2 arm = (corner - 0.5) * uCellSize * (1.0 + 0.35 * pose.w);
+    vec2 arm = (corner - 0.5) * uCellSize * (1.0 + 0.35 * heat);
     float c = cos(pose.z);
     float s = sin(pose.z);
     px = uOffset + (vec2(cell) + 0.5) * uCellSize + pose.xy * uCellSize.x + vec2(arm.x * c - arm.y * s, arm.x * s + arm.y * c);
-    vColor = vec4(texelFetch(uColors, cell, 0).rgb * data.b * (1.0 - uFog * data.a) * (1.0 + 0.7 * pose.w), 1.0);
+    vColor = vec4(texelFetch(uColors, cell, 0).rgb * data.b * (1.0 - uFog * data.a) * (1.0 + 0.7 * heat), 1.0);
   } else {
     vec4 fill = texelFetch(uFills, cell, 0);
     float here = 1.0 - smoothstep(0.2, 1.4, length(pose.xy));
@@ -112,16 +114,17 @@ void main() {
 
 export const LOOSE_FS = /* glsl */ `#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uAtlas;
 uniform vec2 uCellSize;
 uniform vec2 uAtlasSize;
-uniform bool uLetters;
+uniform int uPart;
 in vec2 vCorner;
 flat in vec2 vSlot;
 flat in vec4 vColor;
 out vec4 outColor;
 void main() {
-  if (!uLetters) {
+  if (uPart == 0) {
     outColor = vColor;
     return;
   }

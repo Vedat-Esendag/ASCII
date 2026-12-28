@@ -202,3 +202,77 @@ describe('Loose', () => {
     }
   });
 });
+
+describe('Loose around a body', () => {
+  /** A body over the columns from `from` up to `to`. */
+  const body = (from: number, to: number): Uint8Array => Uint8Array.from({ length: COLS * ROWS }, (_, i) => (i % COLS >= from && i % COLS < to ? 255 : 0));
+
+  it.each(FEELS)('makes room at both sides of someone who stands still (%s)', (feel) => {
+    const l = new Loose(COLS, ROWS);
+    l.setFeel(feel);
+    l.setBody(body(9, 15));
+    settle(l, 6);
+    expect(shiftX(l, 8, 6)).toBeLessThan(-0.3);
+    expect(shiftX(l, 15, 6)).toBeGreaterThan(0.3);
+    expect(Math.max(...everyShift(l))).toBeLessThan(6);
+  });
+
+  it('sweeps characters along with someone who moves', () => {
+    const still = new Loose(COLS, ROWS);
+    const moving = new Loose(COLS, ROWS);
+    still.setBody(body(6, 12));
+    moving.setBody(body(3, 9));
+    moving.setBody(body(6, 12));
+    for (const l of [still, moving]) l.step(0.1);
+    expect(shiftX(moving, 13, 6)).toBeGreaterThan(shiftX(still, 13, 6) + 0.3);
+  });
+
+  it('closes again when nobody is there', () => {
+    const l = new Loose(COLS, ROWS);
+    l.setBody(body(9, 15));
+    settle(l, 2);
+    l.setBody(null);
+    settle(l, 5);
+    expect(Math.max(...everyShift(l))).toBeLessThan(0.05);
+  });
+});
+
+describe('Loose in one go', () => {
+  it('sends a wave outwards, that reaches near characters first', () => {
+    const l = new Loose(COLS, ROWS);
+    l.wave(homeX(2), homeY(6));
+    l.step(0.05);
+    const near = shiftX(l, 5, 6);
+    expect(near).toBeGreaterThan(0.05);
+    expect(Math.abs(shiftX(l, 20, 6))).toBeLessThan(1e-6);
+    settle(l, 0.25);
+    expect(shiftX(l, 20, 6)).toBeGreaterThan(0.2);
+  });
+
+  it.each(FEELS)('gets over a wave (%s)', (feel) => {
+    const l = new Loose(COLS, ROWS);
+    l.setFeel(feel);
+    l.wave(12, 10);
+    settle(l, 20);
+    expect(Math.max(...everyShift(l))).toBeLessThan(0.3);
+  });
+
+  it('lets characters rush in from outside', () => {
+    const l = new Loose(COLS, ROWS);
+    l.enter();
+    expect(Math.min(...everyShift(l))).toBeGreaterThan(8);
+    settle(l, 6);
+    expect(Math.max(...everyShift(l))).toBeLessThan(0.05);
+  });
+
+  it('marks what a hand holds, and forgets it soon after', () => {
+    const l = new Loose(COLS, ROWS);
+    const held = (): number => Array.from({ length: COLS * ROWS }, (_, i) => l.pose[i * 4 + 3]!).filter((w) => w > 1.5).length;
+    for (let i = 0; i < 30; i++) l.step(1 / 60, [gatherAt(12, 10)]);
+    expect(held()).toBeGreaterThan(5);
+    expect(held()).toBeLessThan(COLS * ROWS);
+    settle(l, 1);
+    expect(held()).toBe(0);
+    for (let i = 0; i < COLS * ROWS; i++) expect(l.pose[i * 4 + 3]!).toBeLessThanOrEqual(1);
+  });
+});

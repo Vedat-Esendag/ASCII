@@ -24,14 +24,32 @@ import { Hands } from './hands';
 import { Lens } from './lens';
 import { Recorder, canRecord } from './recorder';
 import { Tracker } from './tracker';
-import { DETAILS, EMPTY, PLACES, ROOM, SHAPES, YOU, gridFor, worldScene } from './world';
+import { DETAILS, PLACES, REST, ROOM, SHAPES, WORLDS, YOU, gridFor, nextPlace, worldScene, youScene } from './world';
 
 /** The canvas never gets wider or taller than this, so drawing stays quick on large screens. */
 const MOST_PIXELS = 1920;
 /** Controls go away after this many milliseconds without the mouse, once the camera is on. */
 const HIDE_AFTER = 3500;
 
+/** Milliseconds between a tear and the next world, while everything is in the air. */
+const MID_AIR = 320;
+
 const because = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** A grid, and the scene that is drawn into it. */
+interface Sheet {
+  grid: CharGrid;
+  scene: Element;
+  /** The live picture in it, if any. */
+  asset: string | null;
+  version: number | undefined;
+  stale: boolean;
+  drawnAt: number;
+  /** Milliseconds one drawing takes, smoothed. */
+  cost: number;
+}
+
+const sheet = (): Sheet => ({ grid: new CharGrid(8, 8, new Charset()), scene: () => {}, asset: null, version: undefined, stale: true, drawnAt: -Infinity, cost: 0 });
 
 async function run(): Promise<void> {
   wearColours(currentColours());
@@ -45,15 +63,20 @@ async function run(): Promise<void> {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let preset: LookPreset = LOOKS[0]!;
-  let place = ROOM;
+  /** Whether the look was picked by hand. If not, each world brings its own. */
+  let picked = false;
+  let place = PLACES[0]!;
   let detail = 'Medium';
   let shape = 'Window';
   let feel: Feel = 'Spring';
 
-  let grid = new CharGrid(8, 8, new Charset());
+  /** What breaks when it's touched, and what stays whole in front of it. */
+  const world = sheet();
+  const you = sheet();
+  /** Whether there's someone in front. Without a camera the picture itself is the world. */
+  let inFront = false;
   let loose = new Loose(8, 8);
   let atlas = new GlyphAtlas({ cellHeight: 20, fontFamily: fontFamily('JetBrains Mono') });
-  let scene: Element = () => {};
   let lens: Lens | null = null;
   let tracker: Promise<Tracker> | null = null;
   let recorder: Recorder | null = null;
@@ -66,20 +89,33 @@ async function run(): Promise<void> {
     build();
   };
 
-  /** Without a camera, or before it can find you in the picture, there's nothing to cut out. */
-  const placeNow = (): string => (lens && lens.tracker ? place : ROOM);
+  /** The hand tracker is on its way, so soon it's clear where you are in the picture. */
+  let waiting = false;
 
   function build(): void {
-    const file = worldScene(preset, placeNow(), grid.cols, (grid.cols * CELL_ASPECT) / grid.rows);
-    const { look } = file;
-    if (lens) lens.alone = placeNow() !== ROOM;
+    const { cols, rows } = world.grid;
+    const aspect = (cols * CELL_ASPECT) / rows;
+    const found = lens !== null && lens.tracker !== null;
+    inFront = found || waiting;
+    const yours = youScene(preset, cols, aspect);
+    const around = found ? worldScene(preset, place, cols, aspect) : inFront ? { ...yours, layers: [] } : yours;
+    const { look } = yours;
+    if (lens) {
+      lens.needsRoom = found && place === ROOM;
+      store.assets.set(REST, { id: REST, name: 'Room', kind: 'camera', image: lens.room, original: canvas });
+    }
+    if (!found) loose.setBody(null);
     Object.assign(renderer.settings, renderSettings(look));
     atlas = new GlyphAtlas({ cellHeight: atlas.cellHeight, fontFamily: fontFamily(look.font), weight: look.weight });
-    scene = buildScene(file, sceneEnv(file, cache));
-    for (const id of cache.keys()) if (!file.layers.some((l) => l.id === id)) cache.delete(id);
+    const layers = [...around.layers, ...yours.layers];
+    for (const id of cache.keys()) if (!layers.some((l) => l.id === id)) cache.delete(id);
+    for (const [to, file] of [[world, around], [you, yours]] as const) {
+      to.scene = buildScene(file, sceneEnv(file, cache));
+      to.asset = file.layers.find((l) => l.asset === YOU || l.asset === REST)?.asset ?? null;
+      to.stale = true;
+    }
     document.body.style.background = look.background;
-    stale = true;
-    void loadFont(look.font, lettersIn(file)).then((fresh) => {
+    void loadFont(look.font, lettersIn({ ...yours, layers })).then((fresh) => {
       if (fresh) build();
     });
   }
@@ -92,8 +128,9 @@ async function run(): Promise<void> {
     const wide = Math.min(box.width, box.height * aspect);
     const pixels = Math.min(wide * (window.devicePixelRatio || 1), MOST_PIXELS * Math.min(1, aspect));
     const cellHeight = cellHeightFor(cols, pixels);
-    if (cols !== grid.cols || rows !== grid.rows) {
-      grid = new CharGrid(cols, rows, grid.charset);
+    if (cols !== world.grid.cols || rows !== world.grid.rows) {
+      world.grid = new CharGrid(cols, rows, world.grid.charset);
+      you.grid = new CharGrid(cols, rows, you.grid.charset);
       loose = new Loose(cols, rows);
       loose.setFeel(feel);
       hands.clear();
@@ -111,12 +148,35 @@ async function run(): Promise<void> {
 
   // ---- Touching ----
 
-  const hands = new Hands((x, y, radius, power) => loose.burst(x, y, radius, power));
+  const hands = new Hands({
+    release: (x, y, radius, power) => loose.burst(x, y, radius, power),
+    thrust: (x, y) => loose.wave(x, y),
+    tear: (x, y) => tear(x, y),
+  });
+
+  /** Breaks the world from a point outwards. What comes back together is the next one. */
+  let tearing = 0;
+  function tear(x: number, y: number): void {
+    if (tearing || !lens?.tracker) return;
+    loose.burst(x, y, Math.hypot(loose.cols, loose.height), 150);
+    tearing = window.setTimeout(() => {
+      tearing = 0;
+      if (lens?.tracker) goTo(nextPlace(place));
+    }, MID_AIR);
+  }
+
+  function goTo(next: string): void {
+    place = next;
+    placeSelect.value = next;
+    if (!picked) preset = LOOKS.find((l) => l.name === WORLDS[next]) ?? preset;
+    showLook();
+    build();
+  }
 
   /** From a place in the camera picture, 0..1, to a place among the characters. */
   const toBoard = (image: ImageLike): ((p: { x: number; y: number }) => { x: number; y: number }) => {
-    const win = windowFor(DEFAULT_FRAME, image.width / image.height, (grid.cols * CELL_ASPECT) / grid.rows);
-    return (p) => ({ x: ((p.x - win.x) / win.w) * grid.cols, y: ((p.y - win.y) / win.h) * loose.height });
+    const win = windowFor(DEFAULT_FRAME, image.width / image.height, (loose.cols * CELL_ASPECT) / loose.rows);
+    return (p) => ({ x: ((p.x - win.x) / win.w) * loose.cols, y: ((p.y - win.y) / win.h) * loose.height });
   };
 
   /** The mouse, or a finger on the screen. */
@@ -124,11 +184,11 @@ async function run(): Promise<void> {
   /** Timer and place of a finger that may stay where it is. */
   let pressing = 0;
   let pressedAt = { x: 0, y: 0 };
-  const pointerRadius = (): number => Math.sqrt(grid.cols * loose.height) * 0.045;
+  const pointerRadius = (): number => Math.sqrt(loose.cols * loose.height) * 0.045;
 
   const point = (e: PointerEvent): void => {
     const box = canvas.getBoundingClientRect();
-    pointer.toX = ((e.clientX - box.left) / box.width) * grid.cols;
+    pointer.toX = ((e.clientX - box.left) / box.width) * loose.cols;
     pointer.toY = ((e.clientY - box.top) / box.height) * loose.height;
     if (!pointer.here) [pointer.x, pointer.y] = [pointer.toX, pointer.toY];
     pointer.here = true;
@@ -155,6 +215,7 @@ async function run(): Promise<void> {
     letGo();
     if (e.pointerType !== 'mouse') pointer.here = false;
   });
+  main.addEventListener('dblclick', () => loose.wave(pointer.toX, pointer.toY));
   main.addEventListener('pointercancel', () => {
     letGo();
     pointer.here = false;
@@ -180,7 +241,7 @@ async function run(): Promise<void> {
   function demoTouch(time: number): Touch[] {
     if (!demo || lens) return [];
     const at = (t: number): [number, number] => [
-      grid.cols * (0.55 + 0.36 * Math.sin(t * 0.9)),
+      loose.cols * (0.55 + 0.36 * Math.sin(t * 0.9)),
       loose.height * (0.45 + 0.3 * Math.sin(t * 1.43 + 1)),
     ];
     const [x, y] = at(time);
@@ -190,29 +251,35 @@ async function run(): Promise<void> {
 
   // ---- Every frame ----
 
-  let stale = true;
-  let version: number | undefined;
-  let drawnAt = -Infinity;
-  /** Milliseconds one picture takes, smoothed. */
-  let cost = 0;
   let last = 0;
   let clock = 0;
 
-  /** Chooses the characters. The camera sets the pace, or the place around you if it moves. */
-  function draw(now: number): void {
-    const image = store.assets.get(YOU)?.image;
-    const moves = scene.still !== true && !calm;
-    const due = stale || image?.version !== version || (moves && now - drawnAt > 32);
+  /** Chooses the characters of a sheet, if it's time to. The camera sets the pace, or the world if it moves. Returns whether it did. */
+  function draw(to: Sheet, now: number): boolean {
+    const version = to.asset ? store.assets.get(to.asset)?.image.version : undefined;
+    const moves = to.scene.still !== true && !calm;
+    const due = to.stale || version !== to.version || (moves && now - to.drawnAt > 32);
     // On a slow computer the picture may lag, but the characters still move smoothly.
-    if (!due || (!stale && now - drawnAt < cost * 1.6)) return;
+    if (!due || (!to.stale && now - to.drawnAt < to.cost * 1.6)) return false;
     const from = performance.now();
-    grid.clear();
-    scene(grid, { time: clock, dt: 1 / 60, frame: Math.round(clock * 60) });
-    cost += (performance.now() - from - cost) * 0.15;
-    version = image?.version;
-    drawnAt = now;
-    stale = false;
+    to.grid.clear();
+    to.scene(to.grid, { time: clock, dt: 1 / 60, frame: Math.round(clock * 60) });
+    to.cost += (performance.now() - from - to.cost) * 0.15;
+    to.version = version;
+    to.drawnAt = now;
+    to.stale = false;
+    return true;
   }
+
+  /** Per cell, whether you're in front of it. */
+  function cover(): Uint8Array {
+    const { fills } = you.grid;
+    const covered = new Uint8Array(fills.length / 4);
+    for (let i = 0; i < covered.length; i++) covered[i] = fills[i * 4 + 3]!;
+    return covered;
+  }
+
+  const render = (): void => renderer.render(world.grid, atlas, 0, loose.pose, inFront ? you.grid : undefined);
 
   function frame(now: number): void {
     requestAnimationFrame(frame);
@@ -220,9 +287,10 @@ async function run(): Promise<void> {
     last = now;
     clock += dt;
     lens?.capture();
-    draw(now);
+    draw(world, now);
+    if (inFront && draw(you, now) && lens?.tracker) loose.setBody(cover());
     loose.step(dt, [...hands.step(dt), ...pointerTouch(dt), ...demoTouch(clock)]);
-    renderer.render(grid, atlas, 0, loose.pose);
+    render();
     if (recorder) $('#record-text').textContent = `Stop ${Math.floor((now - recorder.startedAt) / 1000)} s`;
   }
 
@@ -234,13 +302,20 @@ async function run(): Promise<void> {
   const placeSelect = $<HTMLSelectElement>('#place');
   let hint = 0;
 
+  const nextButton = $<HTMLButtonElement>('#next');
+  /** Without someone found in the picture, there's no world to put behind them. */
+  const lockWorlds = (is: boolean): void => {
+    placeSelect.disabled = is;
+    nextButton.disabled = is;
+  };
+
   const showCamera = (is: boolean): void => {
     document.body.classList.toggle('live', is);
     intro.hidden = is;
     off.hidden = !is;
     on.disabled = false;
     if (is) return;
-    placeSelect.disabled = true;
+    lockWorlds(true);
     document.body.classList.remove('quiet');
   };
 
@@ -250,9 +325,8 @@ async function run(): Promise<void> {
     void tracker?.then((t) => t.stop()).catch(() => {});
     tracker = null;
     hands.clear();
-    placeSelect.disabled = true;
-    placeSelect.value = ROOM;
-    place = ROOM;
+    lockWorlds(true);
+    waiting = false;
     build();
     say("Couldn't start hand tracking here. The mouse and touch still work.", 'error');
   }
@@ -282,7 +356,8 @@ async function run(): Promise<void> {
       turnOff();
       say('The camera was turned off.');
     });
-    placeSelect.disabled = true;
+    lockWorlds(true);
+    waiting = true;
     show(opened.image);
     showCamera(true);
     wake();
@@ -296,8 +371,10 @@ async function run(): Promise<void> {
       }));
       if (lens !== opened) return;
       opened.tracker = ready;
-      placeSelect.disabled = false;
-      build();
+      waiting = false;
+      lockWorlds(false);
+      goTo(place);
+      if (!calm) loose.enter();
       say('Hold up a hand.');
       hint = window.setTimeout(() => say('Hold up a hand where the camera can see it. More light helps.'), 9000);
     } catch (e) {
@@ -311,6 +388,8 @@ async function run(): Promise<void> {
     lens?.stop();
     lens = null;
     hands.clear();
+    waiting = false;
+    loose.setBody(null);
     showCamera(false);
     show(painting.image);
     askThumbs();
@@ -336,11 +415,12 @@ async function run(): Promise<void> {
   };
   function choose(look: LookPreset): void {
     preset = look;
+    picked = true;
     showLook();
     build();
   }
   const askThumbs = (): void => {
-    for (const { look, small } of buttons) void thumbs.ask(small, () => worldScene(look, ROOM));
+    for (const { look, small } of buttons) void thumbs.ask(small, () => youScene(look));
   };
   looks.addEventListener('keydown', (e) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -358,11 +438,9 @@ async function run(): Promise<void> {
     select.value = value;
     select.addEventListener('change', () => use(select.value));
   };
-  pick('#place', PLACES, place, (v) => {
-    place = v;
-    build();
-  });
-  placeSelect.disabled = true;
+  pick('#place', PLACES, place, goTo);
+  nextButton.addEventListener('click', () => tear(loose.cols / 2, loose.height / 2));
+  lockWorlds(true);
   pick('#feel', FEELS, feel, (v) => {
     feel = v as Feel;
     loose.setFeel(feel);
@@ -382,7 +460,7 @@ async function run(): Promise<void> {
 
   const photo = (): void => {
     // The canvas forgets its picture after each frame, so draw it again right before saving.
-    renderer.render(grid, atlas, 0, loose.pose);
+    render();
     canvas.toBlob((blob) => {
       if (!blob) return say("Couldn't save the photo.", 'error');
       download(blob, fileName('png'));
@@ -427,7 +505,7 @@ async function run(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     wake();
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || (e.target as HTMLElement).matches('select')) return;
-    const act: Record<string, () => void> = { p: photo, r: () => canRecord() && void record(), f: full };
+    const act: Record<string, () => void> = { p: photo, n: () => tear(loose.cols / 2, loose.height / 2), r: () => canRecord() && void record(), f: full };
     act[e.key.toLowerCase()]?.();
   });
 
@@ -448,7 +526,7 @@ async function run(): Promise<void> {
 
   // ---- Go ----
 
-  await loadFont(worldScene(preset, EMPTY).look.font, '');
+  await loadFont(youScene(preset).look.font, '');
   const painting = await loadSample(SAMPLES.find((s) => s.id === 'wave')!);
   new ResizeObserver(() => {
     if (!recorder) layout();

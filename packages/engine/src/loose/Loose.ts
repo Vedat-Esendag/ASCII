@@ -43,9 +43,26 @@ const TOP_SPEED = 220;
 /** The simulation never takes longer steps than this, so it can't blow up. */
 const MAX_STEP = 1 / 50;
 
+/** How far a body in front pushes the characters at its edge aside, in cell widths, for a slope of one. */
+const BERTH = 16;
+/** Radius of the soft edge around a body, in cell widths. */
+const EDGE = 3;
+/** Seconds a character stays in front after a hand lets go of it. */
+const IN_FRONT = 0.5;
+/** Speed and half the width of a shock wave, in cell widths. */
+const WAVE_SPEED = 85;
+const WAVE_WIDTH = 7;
+
 const ON_GRID = 0;
 const FALLING = 1;
 const RESTING = 2;
+
+interface Wave {
+  x: number;
+  y: number;
+  radius: number;
+  power: number;
+}
 
 const scatter = (n: number): number => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
@@ -61,7 +78,7 @@ const scatter = (n: number): number => {
 export class Loose {
   readonly cols: number;
   readonly rows: number;
-  /** Per cell: shift across and down in cell widths, turn in radians, and heat 0..1. The renderer reads this as it is. */
+  /** Per cell: shift across and down in cell widths, turn in radians, and heat 0..1, plus 2 while it's held. The renderer reads this as it is. */
   readonly pose: Float32Array;
   feel: Feel = 'Spring';
 
@@ -79,6 +96,12 @@ export class Loose {
   private readonly restY: Float32Array;
   private readonly heap: Int16Array;
 
+  /** Seconds each character still counts as held. */
+  private readonly held: Float32Array;
+  /** Someone in front of the characters: 1 inside, 0 outside, with a soft edge. */
+  private body: Float32Array | null = null;
+  private waves: Wave[] = [];
+
   constructor(cols: number, rows: number) {
     const n = cols * rows;
     this.cols = cols;
@@ -87,6 +110,7 @@ export class Loose {
     this.speed = new Float32Array(n * 3);
     this.level = new Float32Array(n);
     this.rise = new Float32Array(n);
+    this.held = new Float32Array(n);
     this.state = new Uint8Array(n);
     this.timer = new Float32Array(n);
     this.column = new Int16Array(n);
@@ -111,7 +135,8 @@ export class Loose {
 
   /** Puts every character back at once. */
   reset(): void {
-    for (const a of [this.pose, this.speed, this.level, this.rise, this.state, this.timer, this.heap]) a.fill(0);
+    for (const a of [this.pose, this.speed, this.level, this.rise, this.held, this.state, this.timer, this.heap]) a.fill(0);
+    this.waves = [];
   }
 
   /** Moves time on by `seconds`. */
@@ -137,15 +162,91 @@ export class Loose {
     if (this.feel === 'Water') this.disturb(x, y, radius * 0.6, 4);
   }
 
+  /** Sends out a ring that throws characters outwards as it passes, as from a thrust palm. */
+  wave(x: number, y: number, power = 1): void {
+    this.waves.push({ x, y, radius: 0, power });
+  }
+
+  /** Scatters every character far outside, so they rush in from all sides. */
+  enter(): void {
+    this.reset();
+    const { cols, rows, pose } = this;
+    const far = Math.hypot(cols, this.height) / 2;
+    for (let i = 0; i < cols * rows; i++) {
+      const dx = (i % cols) + 0.5 - cols / 2;
+      const dy = (Math.floor(i / cols) + 0.5) / CELL_ASPECT - this.height / 2;
+      const d = Math.hypot(dx, dy) || 1;
+      const out = far * (0.7 + 0.9 * scatter(i));
+      pose[i * 4] = (dx / d) * out;
+      pose[i * 4 + 1] = (dy / d) * out;
+      pose[i * 4 + 2] = (scatter(i + 4) - 0.5) * 8;
+    }
+  }
+
+  /**
+   * Says which cells someone stands in front of, 0 or more than 0 per cell.
+   * Characters make room around them, and are swept along when they move.
+   */
+  setBody(cover: ArrayLike<number> | null): void {
+    if (!cover) {
+      this.body = null;
+      return;
+    }
+    const { cols, rows, pose, speed, state, level } = this;
+    const before = this.body;
+    const body = (this.body = soften(cover, cols, rows));
+    if (!before) return;
+    for (let i = 0; i < body.length; i++) {
+      if (this.feel === 'Water') {
+        level[i] = Math.max(-4, Math.min(4, level[i]! + (body[i]! - before[i]!) * 1.6));
+        continue;
+      }
+      if (state[i] === RESTING) continue;
+      const at = this.cellAt(i % cols, Math.floor(i / cols), pose[i * 4]!, pose[i * 4 + 1]!);
+      if (at < 0) continue;
+      const grown = body[at]! - before[at]!;
+      if (grown < 0.02) continue;
+      speed[i * 3]! -= this.slopeX(at) * grown * 560;
+      speed[i * 3 + 1]! -= this.slopeY(at) * grown * 560;
+    }
+  }
+
+  /** The cell a character is over right now, or -1 outside the grid. */
+  private cellAt(col: number, row: number, shiftX: number, shiftY: number): number {
+    const c = Math.floor(col + 0.5 + shiftX);
+    const r = Math.floor(row + 0.5 + shiftY * CELL_ASPECT);
+    return c < 0 || r < 0 || c >= this.cols || r >= this.rows ? -1 : r * this.cols + c;
+  }
+
+  /** How steeply the edge of the body rises here, per cell width. */
+  private slopeX(at: number): number {
+    const { body, cols } = this;
+    const col = at % cols;
+    return (body![col + 1 < cols ? at + 1 : at]! - body![col > 0 ? at - 1 : at]!) / 2;
+  }
+
+  private slopeY(at: number): number {
+    const { body, cols } = this;
+    return ((body![at + cols] ?? body![at]!) - (body![at - cols] ?? body![at]!)) * (CELL_ASPECT / 2);
+  }
+
   private advance(dt: number, touches: readonly Touch[]): void {
     this.time += dt;
+    const { pose, held } = this;
+    for (let i = 0; i < held.length; i++) if (pose[i * 4 + 3]! > 1.5) pose[i * 4 + 3]! -= 2;
     for (const t of touches) {
       if (t.kind === 'gather') this.gather(t, dt);
       else if (this.feel === 'Water') this.disturb(t.x, t.y, t.radius * 1.3, (0.6 + Math.hypot(t.vx, t.vy) * 0.12) * dt * 9);
       else this.push(t, dt);
     }
+    this.spread(dt);
     if (this.feel === 'Water') this.ripple(dt);
     this.move(dt);
+    for (let i = 0; i < held.length; i++) {
+      if (held[i]! <= 0) continue;
+      held[i]! -= dt;
+      pose[i * 4 + 3]! += 2;
+    }
   }
 
   /** Calls `fn` for each character that is within `radius` of a point right now. */
@@ -198,8 +299,34 @@ export class Loose {
       speed[k]! += (t.vx - nx * inward - ny * round - speed[k]!) * grip;
       speed[k + 1]! += (t.vy - ny * inward + nx * round - speed[k + 1]!) * grip;
       speed[k + 2]! += near * dt * 14 * (scatter(i + 3) - 0.5);
+      // Only what's in the hand comes to the front, not all that's on its way.
+      if (near > 0.6) this.held[i] = IN_FRONT;
       if (this.feel === 'Fall') this.lift(i);
     });
+  }
+
+  /** Moves the shock waves outwards. */
+  private spread(dt: number): void {
+    const { speed } = this;
+    const end = Math.hypot(this.cols, this.height);
+    for (const w of this.waves) {
+      w.radius += WAVE_SPEED * dt;
+      const left = w.power * (1 - w.radius / end) ** 1.5 || 0;
+      this.around(w.x, w.y, w.radius + WAVE_WIDTH, (i, dx, dy, d) => {
+        const near = 1 - Math.abs(d - w.radius) / WAVE_WIDTH;
+        if (near <= 0) return;
+        if (this.feel === 'Water') {
+          this.level[i] = Math.min(4, this.level[i]! + near * left * dt * 60);
+          return;
+        }
+        const force = near * left * dt * 900;
+        speed[i * 3]! += (dx / (d || 1)) * force;
+        speed[i * 3 + 1]! += (dy / (d || 1)) * force;
+        speed[i * 3 + 2]! += (scatter(i + 9) - 0.5) * force * 0.5;
+        if (this.feel === 'Fall' && left > 0.45) this.drop(i);
+      });
+    }
+    this.waves = this.waves.filter((w) => w.radius < end);
   }
 
   private move(dt: number): void {
@@ -227,6 +354,11 @@ export class Loose {
         }
         const ox = pose[p]!;
         const oy = pose[p + 1]!;
+        const at = this.body ? this.cellAt(col, row, ox, oy) : -1;
+        if (at >= 0) {
+          wantX -= this.slopeX(at) * BERTH;
+          wantY -= this.slopeY(at) * BERTH;
+        }
         let ax = (wantX - ox) * pull;
         let ay = (wantY - oy) * pull;
         if (feel === 'Float') {
@@ -356,6 +488,30 @@ export class Loose {
     speed[v] = speed[v + 1] = speed[v + 2] = 0;
     return true;
   }
+}
+
+/** Blurs a shape, twice, so its edge becomes a slope. */
+function soften(cover: ArrayLike<number>, cols: number, rows: number): Float32Array {
+  let from = Float32Array.from(cover, (v) => (v > 0 ? 1 : 0));
+  let to = new Float32Array(from.length);
+  const blur = (length: number, lines: number, step: number, next: number, reach: number): void => {
+    for (let line = 0; line < lines; line++) {
+      const start = line * next;
+      const get = (k: number): number => from[start + Math.max(0, Math.min(length - 1, k)) * step]!;
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += get(k);
+      for (let k = 0; k < length; k++) {
+        to[start + k * step] = sum / (reach * 2 + 1);
+        sum += get(k + reach + 1) - get(k - reach);
+      }
+    }
+    [from, to] = [to, from];
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    blur(cols, rows, 1, cols, EDGE);
+    blur(rows, cols, cols, 1, Math.round(EDGE * CELL_ASPECT));
+  }
+  return from;
 }
 
 const limit = (v: number): number => Math.max(-TOP_SPEED, Math.min(TOP_SPEED, v));

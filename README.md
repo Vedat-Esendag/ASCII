@@ -14,7 +14,7 @@
 - **Make a still picture move.** Water, flow, ripple, sway, breathe, shimmer and glitch all end where they began, so a loop has no visible cut.
 - **Change just one area.** Select the sky with the colour wand, a brush or a shape, then give it its own look and motion.
 - **Add more layers.** Write big text, draw characters by hand, or add one of 12 effects: aurora, sea, moon, mountains, stars, snow, rain, fire, fireflies, matrix, plasma and tunnel.
-- **Touch it.** On the [camera page](https://vedat-esendag.github.io/ASCII/camera.html) you see yourself in characters, and push, gather and throw them with your bare hands. Characters can spring back, ripple like water, float or fall into a heap, and you can stand in a starry night instead of your room.
+- **Step into it.** On the [camera page](https://vedat-esendag.github.io/ASCII/camera.html) you stand in a world made of characters. You stay whole, and the world bends around you: push it, grab a piece and throw it, thrust a palm for a shock wave, or pull two fists apart to tear it open and land in the next world. Your camera picture never leaves your device.
 - **Add a song.** The picture pulses with it, and the sound is saved with the video.
 - **Take it with you.** Save an MP4, a GIF, a PNG, a web page whose characters react to the mouse, plain text, or coloured text for a terminal.
 

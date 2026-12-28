@@ -14,6 +14,12 @@ const colours = (data: Uint8ClampedArray): number[] => {
 };
 
 describe('cutOut', () => {
+  it('can keep everything but the person', () => {
+    const pic = picture(2, 1);
+    cutOut(pic, { width: 2, height: 1, alpha: Uint8Array.from([0, 200]) }, true);
+    expect([pic.data[3], pic.data[7]]).toEqual([255, 55]);
+  });
+
   it('keeps the mask alpha for a mask of the same size', () => {
     const pic = picture(4, 2);
     const mask = { width: 4, height: 2, alpha: Uint8Array.from([0, 10, 20, 30, 40, 50, 60, 255]) };

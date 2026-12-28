@@ -1,7 +1,7 @@
 import { LOOKS } from '@ascii-scene-studio/elements';
 import { CELL_ASPECT } from '@ascii-scene-studio/engine';
 import { describe, expect, it } from 'vitest';
-import { DETAILS, EMPTY, PLACES, ROOM, SHAPES, YOU, gridFor, worldScene } from '../src/camera/world';
+import { DETAILS, PLACES, REST, ROOM, SHAPES, WORLDS, YOU, gridFor, nextPlace, worldScene, youScene } from '../src/camera/world';
 
 describe('the grid of the camera page', () => {
   it('has the asked shape and about the asked number of characters', () => {
@@ -22,12 +22,26 @@ describe('the grid of the camera page', () => {
   });
 });
 
-describe('the scene of the camera page', () => {
-  it('puts you in front of every place', () => {
+describe('the scenes of the camera page', () => {
+  it('keep you out of the world, so it can break without you', () => {
+    expect(youScene(LOOKS[0]!).layers).toMatchObject([{ id: YOU, asset: YOU, element: 'picture' }]);
     for (const place of PLACES) {
       const { layers } = worldScene(LOOKS[0]!, place);
-      expect(layers.at(-1)).toMatchObject({ id: YOU, asset: YOU, element: 'picture' });
-      expect(layers.length > 1).toBe(place !== ROOM && place !== EMPTY);
+      expect(layers.length).toBeGreaterThan(0);
+      expect(layers.some((l) => l.asset === YOU)).toBe(false);
+      expect(layers.some((l) => l.asset === REST)).toBe(place === ROOM);
     }
+  });
+
+  it('gives every world a look that exists', () => {
+    for (const look of Object.values(WORLDS)) expect(LOOKS.map((l) => l.name)).toContain(look);
+  });
+
+  it('visits every world before the first one comes again', () => {
+    const seen = new Set<string>();
+    let place = PLACES[0]!;
+    for (let i = 0; i < PLACES.length; i++) seen.add((place = nextPlace(place)));
+    expect(seen.size).toBe(PLACES.length);
+    expect(place).toBe(PLACES[0]);
   });
 });

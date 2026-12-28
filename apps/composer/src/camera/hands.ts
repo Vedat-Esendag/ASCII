@@ -28,6 +28,15 @@ const FOLLOW = 24;
 const PATIENCE = 0.25;
 const MOST_PATIENCE = 1.5;
 
+/** A palm that grows this much within this many seconds was thrust at the camera. */
+const THRUST = 1.32;
+const THRUST_TIME = 0.35;
+/** Seconds before the same hand can do it again. */
+const THRUST_REST = 0.8;
+/** Two closed hands tear when they start within so many palms of each other, and get so much further apart. */
+const TEAR_FROM = 3;
+const TEAR_BY = 2.5;
+
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Length of the palm, which doesn't change when fingers bend. */
@@ -37,6 +46,12 @@ const palmOf = (hand: Point[]): number => Math.max(1e-6, distance(hand[WRIST]!, 
 export function isFist(hand: Point[]): boolean {
   const wrist = hand[WRIST]!;
   return FINGERS.every(([tip, joint]) => distance(hand[tip]!, wrist) < distance(hand[joint]!, wrist));
+}
+
+/** True for a flat hand: all four fingers are stretched. */
+export function isFlat(hand: Point[]): boolean {
+  const wrist = hand[WRIST]!;
+  return FINGERS.every(([tip, joint]) => distance(hand[tip]!, wrist) > distance(hand[joint]!, wrist) * 1.1);
 }
 
 /** Whether a hand holds something. `before` keeps it from flickering on the edge. */
@@ -62,12 +77,23 @@ interface Hand {
   held: number;
   /** Seconds since the camera last saw it. */
   unseen: number;
+  /** Palm sizes of a flat hand, lately, and when they were. */
+  sizes: { at: number; palm: number }[];
+  /** When it last thrust. */
+  thrustAt: number;
 }
 
 const finger = (p: Point): Finger => ({ at: { ...p }, to: { ...p }, vx: 0, vy: 0 });
 
-/** What happens when a full hand opens. */
-export type Release = (x: number, y: number, radius: number, power: number) => void;
+/** What hands can do besides touching. */
+export interface Moves {
+  /** A full hand opens. */
+  release(x: number, y: number, radius: number, power: number): void;
+  /** A flat hand is thrust at the camera. */
+  thrust?(x: number, y: number): void;
+  /** Two closed hands are pulled apart. The place is halfway between them. */
+  tear?(x: number, y: number): void;
+}
 
 /**
  * Turns hands seen by the camera into touches on the characters. The camera
@@ -79,7 +105,11 @@ export class Hands {
   private since = 0;
   private gap = 0;
 
-  constructor(private readonly release: Release) {}
+  private clock = 0;
+  /** How far apart two closed hands were at the start. */
+  private grasp: number | null = null;
+
+  constructor(private readonly moves: Moves) {}
 
   get count(): number {
     return this.hands.length;
@@ -105,7 +135,7 @@ export class Hands {
       const grip = isFist(points) ? middle : { x: (thumb.x + index.x) / 2, y: (thumb.y + index.y) / 2 };
       const places = [middle, ...TIPS.map((i) => points[i]!)];
       if (!known) {
-        this.hands.push({ fingers: places.map(finger), grip: finger(grip), palm, closed, held: 0, unseen: 0 });
+        this.hands.push({ fingers: places.map(finger), grip: finger(grip), palm, closed, held: 0, unseen: 0, sizes: closed ? [] : [{ at: this.clock, palm }], thrustAt: -Infinity });
         continue;
       }
       free.delete(known);
@@ -115,12 +145,45 @@ export class Hands {
       known.grip.to = grip;
       if (known.closed && !closed) this.open(known);
       known.closed = closed;
+      this.feelThrust(known, palm, !closed && isFlat(points));
     }
+    this.feelTear();
+  }
+
+  private feelThrust(hand: Hand, palm: number, flat: boolean): void {
+    if (!flat) {
+      hand.sizes = [];
+      return;
+    }
+    // On a slow device the last answer may be older than that, and still counts.
+    hand.sizes = hand.sizes.filter((s, i, all) => this.clock - s.at <= THRUST_TIME || i === all.length - 1);
+    const least = Math.min(...hand.sizes.map((s) => s.palm));
+    hand.sizes.push({ at: this.clock, palm });
+    if (palm < least * THRUST || hand.sizes.length < 2 || this.clock - hand.thrustAt < THRUST_REST) return;
+    hand.thrustAt = this.clock;
+    hand.sizes = [];
+    this.moves.thrust?.(hand.fingers[0]!.to.x, hand.fingers[0]!.to.y);
+  }
+
+  private feelTear(): void {
+    const [a, b] = this.hands.filter((h) => h.closed);
+    if (!a || !b) {
+      this.grasp = null;
+      return;
+    }
+    const palm = (a.palm + b.palm) / 2;
+    const apart = distance(a.grip.to, b.grip.to) / palm;
+    this.grasp = Math.min(this.grasp ?? apart, apart);
+    if (this.grasp > TEAR_FROM || apart < this.grasp + TEAR_BY) return;
+    // Not again until a hand has opened, or both come back together.
+    this.grasp = Infinity;
+    this.moves.tear?.((a.grip.to.x + b.grip.to.x) / 2, (a.grip.to.y + b.grip.to.y) / 2);
   }
 
   /** Moves time on, and returns what touches the characters now. */
   step(dt: number): Touch[] {
     this.since += dt;
+    this.clock += dt;
     const patience = Math.min(MOST_PATIENCE, Math.max(PATIENCE, this.gap * 2));
     const touches: Touch[] = [];
     for (const hand of this.hands) {
@@ -143,11 +206,12 @@ export class Hands {
 
   clear(): void {
     this.hands = [];
+    this.grasp = null;
   }
 
   private open(hand: Hand): void {
     // The longer it was held, the harder it flies.
-    this.release(hand.grip.at.x, hand.grip.at.y, reach(hand.palm, 1.6, 8, 28), 45 + 60 * Math.min(1, hand.held / 1.2));
+    this.moves.release(hand.grip.at.x, hand.grip.at.y, reach(hand.palm, 1.6, 8, 28), 45 + 60 * Math.min(1, hand.held / 1.2));
     hand.held = 0;
   }
 }

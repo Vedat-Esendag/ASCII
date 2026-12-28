@@ -71,7 +71,7 @@ describe('hand shapes', () => {
 describe('Hands', () => {
   it('gives push touches for an open hand', () => {
     const release = vi.fn();
-    const hands = new Hands(release);
+    const hands = new Hands({ release });
     hands.see([hand('open', { x: 5, y: 5 })]);
     const touches = hands.step(1 / 60);
     expect(touches.length).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ describe('Hands', () => {
   });
 
   it('gives one gather for a closed hand', () => {
-    const hands = new Hands(vi.fn());
+    const hands = new Hands({ release: vi.fn() });
     hands.see([hand('fist', { x: 5, y: 5 })]);
     const touches = hands.step(1 / 60);
     expect(touches).toHaveLength(1);
@@ -88,7 +88,7 @@ describe('Hands', () => {
 
   it('releases once when a closed hand opens', () => {
     const release = vi.fn();
-    const hands = new Hands(release);
+    const hands = new Hands({ release });
     hands.see([hand('fist')]);
     hands.step(0.1);
     hands.see([hand('fist')]);
@@ -99,7 +99,7 @@ describe('Hands', () => {
   });
 
   it('forgets a hand not seen for over a quarter second', () => {
-    const hands = new Hands(vi.fn());
+    const hands = new Hands({ release: vi.fn() });
     hands.see([hand('open')]);
     hands.step(0.2);
     expect(hands.count).toBe(1);
@@ -109,7 +109,7 @@ describe('Hands', () => {
 
   it('holds on between the answers of a slow camera', () => {
     const release = vi.fn();
-    const hands = new Hands(release);
+    const hands = new Hands({ release });
     for (let answer = 0; answer < 5; answer++) {
       hands.see([hand('fist')]);
       for (let i = 0; i < 24; i++) hands.step(1 / 60);
@@ -121,7 +121,7 @@ describe('Hands', () => {
   });
 
   it('gives up on a hand after a while, however slow the camera is', () => {
-    const hands = new Hands(vi.fn());
+    const hands = new Hands({ release: vi.fn() });
     hands.see([hand('open')]);
     hands.step(5);
     hands.see([hand('open')]);
@@ -131,7 +131,7 @@ describe('Hands', () => {
 
   it('releases a closed hand that disappears', () => {
     const release = vi.fn();
-    const hands = new Hands(release);
+    const hands = new Hands({ release });
     hands.see([hand('fist', { x: 2, y: 2 })]);
     hands.step(0.3);
     expect(release).toHaveBeenCalledTimes(1);
@@ -140,7 +140,7 @@ describe('Hands', () => {
 
   it('keeps two hands as two when their order swaps', () => {
     const release = vi.fn();
-    const hands = new Hands(release);
+    const hands = new Hands({ release });
     const left = hand('fist', { x: -6, y: 0 });
     const right = hand('open', { x: 6, y: 0 });
     hands.see([left, right]);
@@ -155,7 +155,7 @@ describe('Hands', () => {
   });
 
   it('gives velocity in the direction the hand moves', () => {
-    const hands = new Hands(vi.fn());
+    const hands = new Hands({ release: vi.fn() });
     hands.see([hand('open', { x: 0, y: 0 })]);
     hands.step(1 / 60);
     hands.see([hand('open', { x: 0.5, y: 0 })]);
@@ -163,12 +163,61 @@ describe('Hands', () => {
     expect(right.vx).toBeGreaterThan(0);
     expect(Math.abs(right.vy)).toBeLessThan(Math.abs(right.vx));
 
-    const down = new Hands(vi.fn());
+    const down = new Hands({ release: vi.fn() });
     down.see([hand('open', { x: 0, y: 0 })]);
     down.step(1 / 60);
     down.see([hand('open', { x: 0, y: 0.5 })]);
     const moved = down.step(1 / 60).find((t) => t.kind === 'push')!;
     expect(moved.vy).toBeGreaterThan(0);
     expect(Math.abs(moved.vx)).toBeLessThan(Math.abs(moved.vy));
+  });
+});
+
+describe('big moves', () => {
+  /** Shows a new picture 30 times a second. */
+  const play = (hands: Hands, frames: number, at: (share: number) => Point[][]): void => {
+    for (let i = 0; i <= frames; i++) {
+      hands.see(at(i / frames));
+      hands.step(1 / 30);
+    }
+  };
+  const moves = () => ({ release: vi.fn(), thrust: vi.fn(), tear: vi.fn() });
+
+  it('knows a palm that is thrust at the camera, once', () => {
+    const m = moves();
+    play(new Hands(m), 8, (t) => [hand('open', { x: 50, y: 50 }, 10 + 6 * t)]);
+    expect(m.thrust).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows it too when the camera only answers a few times a second', () => {
+    const m = moves();
+    const hands = new Hands(m);
+    for (const size of [10, 10, 15]) {
+      hands.see([hand('open', { x: 50, y: 50 }, size)]);
+      for (let i = 0; i < 25; i++) hands.step(1 / 50);
+    }
+    expect(m.thrust).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a hand that comes closer slowly, goes away, or is a fist', () => {
+    const m = moves();
+    play(new Hands(m), 90, (t) => [hand('open', { x: 50, y: 50 }, 10 + 6 * t)]);
+    play(new Hands(m), 8, (t) => [hand('open', { x: 50, y: 50 }, 16 - 6 * t)]);
+    play(new Hands(m), 8, (t) => [hand('fist', { x: 50, y: 50 }, 10 + 6 * t)]);
+    expect(m.thrust).not.toHaveBeenCalled();
+  });
+
+  it('knows two fists that are pulled apart, once, halfway between them', () => {
+    const m = moves();
+    play(new Hands(m), 20, (t) => [hand('fist', { x: 90 - 40 * t, y: 50 }, 10), hand('fist', { x: 110 + 40 * t, y: 50 }, 10)]);
+    expect(m.tear).toHaveBeenCalledTimes(1);
+    expect(m.tear.mock.calls[0]![0]).toBeCloseTo(100, 0);
+  });
+
+  it('ignores open hands that part, and fists that were far apart from the start', () => {
+    const m = moves();
+    play(new Hands(m), 20, (t) => [hand('open', { x: 85 - 40 * t, y: 50 }, 10), hand('open', { x: 115 + 40 * t, y: 50 }, 10)]);
+    play(new Hands(m), 20, (t) => [hand('fist', { x: 70 - 40 * t, y: 50 }, 10), hand('fist', { x: 130 + 40 * t, y: 50 }, 10)]);
+    expect(m.tear).not.toHaveBeenCalled();
   });
 });

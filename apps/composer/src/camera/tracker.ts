@@ -14,7 +14,7 @@ export interface Seen {
   mask: Mask | null;
 }
 
-export type TrackerAsk = { type: 'start'; models: string } | { type: 'look'; frame: ImageBitmap; cutOut: boolean };
+export type TrackerAsk = { type: 'start'; models: string } | { type: 'look'; frame: ImageBitmap };
 export type TrackerAnswer = { type: 'ready' } | { type: 'seen'; seen: Seen } | { type: 'failed'; reason: string };
 
 /** Talks to the worker that finds hands and people. Looks at one frame at a time. */
@@ -56,11 +56,11 @@ export class Tracker {
     return this.waiting !== null;
   }
 
-  /** Finds hands in a frame, and with `cutOut` also the person. Takes the frame away. */
-  look(frame: ImageBitmap, cutOut: boolean): Promise<Seen> {
+  /** Finds the hands and the person in a frame. Takes the frame away. */
+  look(frame: ImageBitmap): Promise<Seen> {
     return new Promise((resolve, reject) => {
       this.waiting = { resolve, reject };
-      this.worker.postMessage({ type: 'look', frame, cutOut } satisfies TrackerAsk, [frame]);
+      this.worker.postMessage({ type: 'look', frame } satisfies TrackerAsk, [frame]);
     });
   }
 
