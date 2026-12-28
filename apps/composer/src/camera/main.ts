@@ -49,7 +49,7 @@ interface Sheet {
   cost: number;
 }
 
-const sheet = (): Sheet => ({ grid: new CharGrid(8, 8, new Charset()), scene: () => {}, asset: null, version: undefined, stale: true, drawnAt: -Infinity, cost: 0 });
+const sheet = (charset: Charset): Sheet => ({ grid: new CharGrid(8, 8, charset), scene: () => {}, asset: null, version: undefined, stale: true, drawnAt: -Infinity, cost: 0 });
 
 async function run(): Promise<void> {
   wearColours(currentColours());
@@ -71,8 +71,9 @@ async function run(): Promise<void> {
   let feel: Feel = 'Spring';
 
   /** What breaks when it's touched, and what stays whole in front of it. */
-  const world = sheet();
-  const you = sheet();
+  const charset = new Charset();
+  const world = sheet(charset);
+  const you = sheet(charset);
   /** Whether there's someone in front. Without a camera the picture itself is the world. */
   let inFront = false;
   let loose = new Loose(8, 8);

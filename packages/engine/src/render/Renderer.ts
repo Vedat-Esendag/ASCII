@@ -173,6 +173,9 @@ export class Renderer {
    * behind it, except the ones that are held.
    */
   render(grid: CharGrid, atlas: GlyphAtlas, level = 0, pose?: Float32Array, front?: CharGrid): void {
+    if (front && (front.charset !== grid.charset || front.cols !== grid.cols || front.rows !== grid.rows)) {
+      throw new Error('The grid in front must have the same size and charset as the one behind it');
+    }
     if (!this.scene) throw new Error('Call resize() before render()');
     const gl = this.gl;
     const s = this.settings;
