@@ -28,16 +28,20 @@ export class Tracker {
     const worker = new Worker(new URL('./tracker.worker.ts', import.meta.url), { type: 'module' });
     const tracker = new Tracker(worker);
     return new Promise((resolve, reject) => {
+      let ready = false;
       const fail = (reason: string): void => {
         const error = new Error(reason);
+        if (!ready) worker.terminate();
         reject(error);
         tracker.waiting?.reject(error);
         tracker.waiting = null;
       };
       worker.addEventListener('error', (e) => fail(e.message || 'the worker stopped'));
       worker.addEventListener('message', ({ data }: MessageEvent<TrackerAnswer>) => {
-        if (data.type === 'ready') resolve(tracker);
-        else if (data.type === 'failed') fail(data.reason);
+        if (data.type === 'ready') {
+          ready = true;
+          resolve(tracker);
+        } else if (data.type === 'failed') fail(data.reason);
         else {
           tracker.waiting?.resolve(data.seen);
           tracker.waiting = null;

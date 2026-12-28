@@ -24,8 +24,9 @@ const PINCH_ON = 0.28;
 const PINCH_OFF = 0.5;
 /** Fingertips follow the camera this quickly, per second. Higher is quicker, lower is calmer. */
 const FOLLOW = 24;
-/** A hand may vanish for this many seconds, because trackers blink. */
+/** A hand may vanish for this many seconds, because trackers blink. On a slow device, for two answers, up to a limit. */
 const PATIENCE = 0.25;
+const MOST_PATIENCE = 1.5;
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -74,6 +75,9 @@ export type Release = (x: number, y: number, radius: number, power: number) => v
  */
 export class Hands {
   private hands: Hand[] = [];
+  /** Seconds since the camera last answered, and how long it took the time before. */
+  private since = 0;
+  private gap = 0;
 
   constructor(private readonly release: Release) {}
 
@@ -83,6 +87,8 @@ export class Hands {
 
   /** Takes what the camera saw, in the same units as the touches. */
   see(seen: Point[][]): void {
+    this.gap = this.since;
+    this.since = 0;
     const free = new Set(this.hands);
     for (const points of seen) {
       const palm = palmOf(points);
@@ -114,11 +120,13 @@ export class Hands {
 
   /** Moves time on, and returns what touches the characters now. */
   step(dt: number): Touch[] {
+    this.since += dt;
+    const patience = Math.min(MOST_PATIENCE, Math.max(PATIENCE, this.gap * 2));
     const touches: Touch[] = [];
     for (const hand of this.hands) {
       hand.unseen += dt;
       for (const f of [...hand.fingers, hand.grip]) glide(f, dt);
-      if (hand.unseen > PATIENCE) {
+      if (hand.unseen > patience) {
         if (hand.closed) this.open(hand);
         continue;
       }
@@ -129,7 +137,7 @@ export class Hands {
       }
       hand.fingers.forEach((f, i) => touches.push(touch(f, 'push', i === 0 ? reach(hand.palm, 0.5, 2, 9) : reach(hand.palm, 0.32, 1.8, 6))));
     }
-    this.hands = this.hands.filter((h) => h.unseen <= PATIENCE);
+    this.hands = this.hands.filter((h) => h.unseen <= patience);
     return touches;
   }
 

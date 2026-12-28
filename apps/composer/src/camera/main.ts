@@ -289,7 +289,11 @@ async function run(): Promise<void> {
     askThumbs();
     say('Getting ready to see your hands');
     try {
-      const ready = await (tracker ??= Tracker.start());
+      const ready = await (tracker ??= Tracker.start().catch((e: unknown) => {
+        // Next time it gets a new chance, also when this camera is already off.
+        tracker = null;
+        throw e;
+      }));
       if (lens !== opened) return;
       opened.tracker = ready;
       placeSelect.disabled = false;

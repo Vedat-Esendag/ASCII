@@ -107,6 +107,28 @@ describe('Hands', () => {
     expect(hands.count).toBe(0);
   });
 
+  it('holds on between the answers of a slow camera', () => {
+    const release = vi.fn();
+    const hands = new Hands(release);
+    for (let answer = 0; answer < 5; answer++) {
+      hands.see([hand('fist')]);
+      for (let i = 0; i < 24; i++) hands.step(1 / 60);
+      // The first gap can't be known yet.
+      if (answer === 0) release.mockClear();
+    }
+    expect(release).not.toHaveBeenCalled();
+    expect(hands.count).toBe(1);
+  });
+
+  it('gives up on a hand after a while, however slow the camera is', () => {
+    const hands = new Hands(vi.fn());
+    hands.see([hand('open')]);
+    hands.step(5);
+    hands.see([hand('open')]);
+    hands.step(1.6);
+    expect(hands.count).toBe(0);
+  });
+
   it('releases a closed hand that disappears', () => {
     const release = vi.fn();
     const hands = new Hands(release);
