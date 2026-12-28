@@ -31,6 +31,13 @@ export async function decodeStill(blob: Blob): Promise<{ image: ImageLike; origi
 }
 
 /**
+ * The same bytes, but never labelled as anything other than a video. A file
+ * from elsewhere, such as a project, could call itself a web page. Without a
+ * label, the browser looks at the contents.
+ */
+export const asVideo = (file: Blob): Blob => new Blob([file], { type: file.type.startsWith('video/') ? file.type : '' });
+
+/**
  * A video file or a camera, shown as a picture. The picture is one ImageLike
  * whose pixels are replaced as frames arrive. Its `version` changes each time,
  * so picture layers sample again without the scene being rebuilt.
@@ -58,7 +65,7 @@ export class FrameSource {
   }
 
   static async fromFile(file: Blob): Promise<FrameSource> {
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(asVideo(file));
     const video = player();
     video.loop = true;
     video.src = url;
