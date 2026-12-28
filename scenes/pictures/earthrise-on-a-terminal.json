@@ -1,0 +1,13 @@
+{
+  "format": "ascii-scene",
+  "version": 2,
+  "name": "Earthrise on a terminal",
+  "board": {"cols": 130, "aspect": 1.0},
+  "frame": {"fit": "cover", "zoom": 1, "x": 0, "y": -0.1},
+  "look": {"background": "#020403", "glow": 0.9, "scanlines": 0.5, "vignette": 0.6, "font": "VT323"},
+  "loop": 8,
+  "reveal": {"type": "Type", "seconds": 3},
+  "layers": [
+    {"element": "picture", "asset": "sample:earthrise", "settings": {"colors": "One colour", "ink": "#7cffb2", "set": "Classic", "fill": 0.2}}
+  ]
+}

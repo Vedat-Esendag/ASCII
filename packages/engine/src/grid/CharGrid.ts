@@ -16,6 +16,10 @@ export interface Cell {
   color: RGB;
   brightness: number;
   depth: number;
+  /** Colour behind the character. */
+  fill: RGB;
+  /** How strongly the fill covers what's behind it, 0..1. */
+  fillAlpha: number;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -32,6 +36,7 @@ const toByte = (v: number) => Math.round(clamp01(v) * 255);
  * GPU as-is:
  * - `cells`: RGBA8 per cell = glyph index low byte, high byte, brightness, depth
  * - `colors`: RGBA8 per cell = red, green, blue, unused
+ * - `fills`: RGBA8 per cell = the colour behind the character, and how strongly it covers
  */
 export class CharGrid {
   readonly cols: number;
@@ -42,6 +47,8 @@ export class CharGrid {
   readonly cells: Uint8Array;
   /** Packed RGB color, 4 bytes per cell. */
   readonly colors: Uint8Array;
+  /** Packed RGBA of the colour behind each character, 4 bytes per cell. */
+  readonly fills: Uint8Array;
   /** Full-precision depth used for the depth test. */
   readonly depth: Float32Array;
 
@@ -55,6 +62,7 @@ export class CharGrid {
     const n = cols * rows;
     this.cells = new Uint8Array(n * 4);
     this.colors = new Uint8Array(n * 4);
+    this.fills = new Uint8Array(n * 4);
     this.depth = new Float32Array(n);
     this.clear();
   }
@@ -63,6 +71,7 @@ export class CharGrid {
   clear(): void {
     this.cells.fill(0);
     this.colors.fill(0);
+    this.fills.fill(0);
     this.depth.fill(FAR);
     for (let i = 3; i < this.cells.length; i += 4) this.cells[i] = 255;
   }
@@ -110,6 +119,27 @@ export class CharGrid {
     return true;
   }
 
+  /** Colours the cell behind its character. `alpha` 1 hides whatever is behind the grid. */
+  fill(x: number, y: number, color: RGB, alpha = 1): void {
+    x = Math.floor(x);
+    y = Math.floor(y);
+    if (!this.inBounds(x, y)) return;
+    const c = (y * this.cols + x) * 4;
+    this.fills[c] = toByte(color.r);
+    this.fills[c + 1] = toByte(color.g);
+    this.fills[c + 2] = toByte(color.b);
+    this.fills[c + 3] = toByte(alpha);
+  }
+
+  /** Copies every cell from a grid of the same size. */
+  copyFrom(other: CharGrid): void {
+    if (other.cols !== this.cols || other.rows !== this.rows) throw new RangeError('Grids must be the same size');
+    this.cells.set(other.cells);
+    this.colors.set(other.colors);
+    this.fills.set(other.fills);
+    this.depth.set(other.depth);
+  }
+
   /** Writes a string left to right, starting at (x, y). Spaces are skipped. */
   text(
     x: number,
@@ -141,6 +171,8 @@ export class CharGrid {
       },
       brightness: this.cells[c + 2]! / 255,
       depth: this.depth[i]!,
+      fill: { r: this.fills[c]! / 255, g: this.fills[c + 1]! / 255, b: this.fills[c + 2]! / 255 },
+      fillAlpha: this.fills[c + 3]! / 255,
     };
   }
 }
