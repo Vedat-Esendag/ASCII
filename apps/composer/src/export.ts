@@ -18,6 +18,7 @@ import { cutSound, levelAt } from './audio';
 import { $, choices, download, say, select, toggle, type Control } from './dom';
 import { fontFamily, loadFont } from './fonts';
 import { lettersIn, sceneEnv, type Preview } from './preview';
+import { seekAll } from './sources';
 import { store } from './state';
 
 type Format = 'mp4' | 'png' | 'gif' | 'html' | 'txt' | 'ansi';
@@ -244,17 +245,18 @@ export class Exporter {
 
   private async clip(format: 'mp4' | 'gif', signal: AbortSignal): Promise<Blob> {
     const { scene, sound } = store;
+    const { main, length } = this.preview;
     const used = new Set(scene.layers.filter((l) => l.visible).map((l) => l.asset));
     const sources = [...store.assets.values()].filter((a) => used.has(a.id) && a.source).map((a) => a.source!);
-    const camera = sources.some((s) => !s.isFile);
     const options = {
       ...this.pictureOptions(this.size[format]!),
       draw: this.drawing(),
       fps: this.rate[format]!,
       duration: this.length,
       loop: scene.loop,
-      beforeFrame: sources.length ? async (time: number) => void (await Promise.all(sources.map((s) => s.seek(time)))) : undefined,
-      level: sound ? (time: number) => levelAt(sound, time % sound.duration) : undefined,
+      realtime: sources.some((s) => !s.isFile),
+      beforeFrame: sources.length ? (time: number) => seekAll(sources, main, length, time) : undefined,
+      level: sound ? (time: number) => levelAt(sound, time % length) : undefined,
       onProgress: (done: number, total: number) => {
         this.progress.max = total;
         this.progress.value = done;
@@ -263,11 +265,7 @@ export class Exporter {
       signal,
     };
     if (format === 'gif') return exportGif(options);
-    return exportMp4({
-      ...options,
-      realtime: camera,
-      ...(sound && this.withSound ? { sound: cutSound(sound, 0, this.length) } : {}),
-    });
+    return exportMp4({ ...options, ...(sound && this.withSound ? { sound: cutSound(sound, this.length, length) } : {}) });
   }
 
   private async run(): Promise<void> {

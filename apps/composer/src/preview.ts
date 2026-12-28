@@ -36,7 +36,7 @@ export class Preview {
   private shown: SceneFile | null = null;
   private sources: FrameSource[] = [];
   /** The video that sets the pace. Without one, a song does, and otherwise the clock. */
-  private main: FrameSource | null = null;
+  main: FrameSource | null = null;
   private sound: Sound | null = null;
   private readonly song = new Audio();
   private wanted = true;
@@ -74,7 +74,7 @@ export class Preview {
     return this.scene.still !== true || this.sources.length > 0 || this.sound !== null;
   }
 
-  /** Seconds the timeline covers. */
+  /** Seconds the timeline covers. Then the picture, its video and the sound start again together. */
   get length(): number {
     const { loop } = store.scene;
     if (this.main) return Math.min(loop, this.main.duration);
