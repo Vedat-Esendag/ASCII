@@ -1,0 +1,18 @@
+"area: engine":
+  - changed-files:
+      - any-glob-to-any-file: packages/engine/**
+"area: effects":
+  - changed-files:
+      - any-glob-to-any-file: [packages/elements/**, scenes/**]
+"area: studio":
+  - changed-files:
+      - any-glob-to-any-file: apps/composer/**
+"area: export":
+  - changed-files:
+      - any-glob-to-any-file: packages/engine/src/export/**
+"area: ci":
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*.md", docs/**]

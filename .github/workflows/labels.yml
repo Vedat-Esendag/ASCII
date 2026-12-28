@@ -1,0 +1,16 @@
+name: Labels
+
+# Runs with the base branch's files and never checks out the pull request,
+# so it is safe for pull requests from forks.
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v6

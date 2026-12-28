@@ -1,0 +1,26 @@
+name: Pull request
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  linked-issue:
+    name: linked issue
+    runs-on: ubuntu-latest
+    steps:
+      - name: The description names the issue it closes
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "Dependency updates need no issue."
+          elif grep -qiE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?|part of) #[0-9]+' <<< "$BODY"; then
+            echo "Linked."
+          else
+            echo "::error::Add 'Closes #12' or 'Part of #12' to the description."
+            exit 1
+          fi
