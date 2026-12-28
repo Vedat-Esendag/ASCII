@@ -16,6 +16,7 @@
     "@fontsource-variable/libre-franklin": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/vt323": "^5.3.1"
+    "@fontsource/vt323": "^5.3.1",
+    "@mediapipe/tasks-vision": "0.10.35"
   }
 }

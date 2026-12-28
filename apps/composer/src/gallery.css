@@ -32,6 +32,22 @@ header {
   font-weight: 550;
 }
 
+header nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+header nav a:not(.solid) {
+  font-weight: 550;
+  text-decoration: none;
+}
+
+header nav a:not(.solid):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 main {
   max-width: 1560px;
   margin: 0 auto;

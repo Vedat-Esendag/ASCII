@@ -14,6 +14,7 @@
 - **Make a still picture move.** Water, flow, ripple, sway, breathe, shimmer and glitch all end where they began, so a loop has no visible cut.
 - **Change just one area.** Select the sky with the colour wand, a brush or a shape, then give it its own look and motion.
 - **Add more layers.** Write big text, draw characters by hand, or add one of 12 effects: aurora, sea, moon, mountains, stars, snow, rain, fire, fireflies, matrix, plasma and tunnel.
+- **Touch it.** On the [camera page](https://vedat-esendag.github.io/ASCII/camera.html) you see yourself in characters, and push, gather and throw them with your bare hands. Characters can spring back, ripple like water, float or fall into a heap, and you can stand in a starry night instead of your room.
 - **Add a song.** The picture pulses with it, and the sound is saved with the video.
 - **Take it with you.** Save an MP4, a GIF, a PNG, a web page whose characters react to the mouse, plain text, or coloured text for a terminal.
 
@@ -60,7 +61,7 @@ TypeScript and WebGL2, with no interface framework.
 ```
 packages/engine      the character grid, the renderer, the clock and all export formats
 packages/elements    pictures, effects, text, drawing, masks and scene files
-apps/composer        the studio and the gallery, and the version before this one in public/classic
+apps/composer        the studio, the camera page, the gallery, and the version before this one in public/classic
 scenes               ready-made scenes, as JSON
 tools/cover2ascii    a separate Python script that turns a square image into a looping clip
 ```
@@ -74,7 +75,7 @@ A scene is a small JSON file. Each frame depends only on the scene and the time,
 
 The sample pictures are in the public domain: *The Starry Night* (Vincent van Gogh, 1889), *The Great Wave* (Katsushika Hokusai, 1831), *Girl with a Pearl Earring* (Johannes Vermeer, 1665), *Wanderer above the Sea of Fog* (Caspar David Friedrich, 1818) and *Earthrise* (Bill Anders, NASA, 1968).
 
-Matching characters by shape follows an idea from [Alex Harri's article on ASCII rendering](https://alexharri.com/blog/ascii-rendering). Videos are written with [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and GIFs with [gifenc](https://github.com/mattdesl/gifenc). The fonts are JetBrains Mono, IBM Plex Mono, Courier Prime, VT323 and Libre Franklin, all under the SIL Open Font License.
+Matching characters by shape follows an idea from [Alex Harri's article on ASCII rendering](https://alexharri.com/blog/ascii-rendering). Hands and people are found by [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0). It runs on your device, and its code and models are served with the page. Newer versions (1.x) send usage statistics to Google, so it's held at 0.10.35, which doesn't. Videos are written with [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) and GIFs with [gifenc](https://github.com/mattdesl/gifenc). The fonts are JetBrains Mono, IBM Plex Mono, Courier Prime, VT323 and Libre Franklin, all under the SIL Open Font License.
 
 ## License
 
