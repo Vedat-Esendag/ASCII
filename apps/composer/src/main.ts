@@ -1,7 +1,8 @@
 import './style.css';
 import { Preview, lettersIn } from './preview';
 import { asideNames, openAside, openLink, openProject, projectFile, restore, setAside, shareLink, startAutosave } from './persist';
-import { $, download, fillIcons, h, hush, icon, say } from './dom';
+import { $, choices, download, fillIcons, h, hush, icon, say } from './dom';
+import { COLOURS, chooseColours, currentColours, wearColours, type Colours } from './colours';
 import { decodeSound } from './audio';
 import { AdjustPanel, LookPanel, MotionPanel } from './panels';
 import { Exporter } from './export';
@@ -39,6 +40,7 @@ async function openFirst(start: Start): Promise<'work' | 'welcome'> {
 }
 
 async function run(): Promise<void> {
+  wearColours(currentColours());
   fillIcons(document);
   await loadFont(store.scene.look.font, '');
 
@@ -260,6 +262,10 @@ async function run(): Promise<void> {
 
   const help = $<HTMLDialogElement>('#help');
   $('#help-open').addEventListener('click', () => help.showModal());
+  $('#start-help').addEventListener('click', () => {
+    $<HTMLDialogElement>('#start').close();
+    help.showModal();
+  });
   $('#help-close').addEventListener('click', () => help.close());
   help.addEventListener('click', (e) => {
     if (e.target === help) help.close();
@@ -281,6 +287,17 @@ async function run(): Promise<void> {
     [`${command} E`, 'Export'],
   ];
   $('#shortcuts').append(...shortcuts.flatMap(([key, what]) => [h('dt', {}, key), h('dd', {}, what)]));
+
+  const colours = choices<Colours>({
+    label: 'Colours of the studio',
+    options: Object.entries(COLOURS).map(([value, label]) => ({ value: value as Colours, label })),
+    get: currentColours,
+    set: (name) => {
+      chooseColours(name);
+      colours.sync();
+    },
+  });
+  $('#colours').append(colours.el);
 
   // After a click, keys such as Space belong to the studio again, not to the button.
   document.addEventListener('click', (e) => {

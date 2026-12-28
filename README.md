@@ -2,7 +2,7 @@
 
 **Pictures, typed.** An editor that turns photos, videos and your camera into living ASCII art. It runs in your browser, and nothing you open is uploaded.
 
-**[Open the studio](https://vedat-esendag.github.io/ASCII/)** or [look around the gallery](https://vedat-esendag.github.io/ASCII/gallery.html).
+**[Open the studio](https://vedat-esendag.github.io/ASCII/)** or [look around the gallery](https://vedat-esendag.github.io/ASCII/gallery.html). [The version before this one](https://vedat-esendag.github.io/ASCII/classic/index.html) is still there too.
 
 ![The Starry Night drawn with moving characters, wiping from one look to the next](docs/images/hero.webp)
 
@@ -22,6 +22,10 @@ Undo covers every change, your work is saved in the browser as you go, and a sce
 ![Girl with a Pearl Earring in eight looks](docs/images/looks.webp)
 
 ![The studio, with the looks shown on the open picture](docs/images/studio.webp)
+
+The studio is grey, so your picture is the only colour. If you like it darker, Help has the three colour sets of the old version: Phosphor, Graphite and Amber.
+
+![The studio in Phosphor, green on black, with a winter night open](docs/images/studio-phosphor.webp)
 
 ## How a picture becomes characters
 
@@ -56,7 +60,7 @@ TypeScript and WebGL2, with no interface framework.
 ```
 packages/engine      the character grid, the renderer, the clock and all export formats
 packages/elements    pictures, effects, text, drawing, masks and scene files
-apps/composer        the studio and the gallery
+apps/composer        the studio and the gallery, and the version before this one in public/classic
 scenes               ready-made scenes, as JSON
 tools/cover2ascii    a separate Python script that turns a square image into a looping clip
 ```

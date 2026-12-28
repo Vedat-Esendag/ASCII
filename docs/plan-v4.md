@@ -1,10 +1,10 @@
 # ASCII Studio v4: the plan
 
-Written on 2026-12-22. It follows [the editor plan](plan-editor.md) (v3), and finishes its milestones E2 to E5 in one go.
+Written on 2026-12-22, and brought up to date on 2026-12-28. It follows [the editor plan](plan-editor.md) (v3), and finishes its milestones E2 to E5 in one go.
 
-Vedat asked for a look back at the tool, a swarm of agents to think about what it could become, and then the build. Six agents each took one angle: picture quality, other tools, motion, the interface, unusual ideas, and looking for faults.
+It started with a look back at the tool from six angles: picture quality, other tools, motion, the interface, unusual ideas, and faults.
 
-## What they found
+## What came out of that
 
 - **The pictures looked muddy.** Characters were picked by brightness alone, with colour only in the ink. Ink covers a small part of a cell, so everything came out dark and vague.
 - **The page felt like a settings screen.** You had to know what you wanted before you saw anything good.
@@ -28,6 +28,7 @@ Vedat asked for a look back at the tool, a swarm of agents to think about what i
 | Animation | #37 | Seven motions and four ways for a picture to arrive. All loops close without a cut. |
 | Blank page and export | #38 | Start from nothing, with 12 effects. Export in six formats. |
 | Effects and gallery | #47 | Every effect is redrawn the way pictures are, mountains are new, and the gallery is drawn live. |
+| The old version | #50 | It stays online next to the new one, and the new studio can use its colours. |
 
 ## Decisions
 
@@ -37,9 +38,10 @@ Vedat asked for a look back at the tool, a swarm of agents to think about what i
 | 2 | Ink is measured from the real font, in 15 zones and at 3 weights. | It works for any font and any characters, including your own. |
 | 3 | A frame depends only on the scene and the time. | Exports repeat exactly, the timeline can jump anywhere, and links stay small. |
 | 4 | An area is a picture layer with a mask, which inherits its settings. | No second system to learn or to maintain. |
-| 5 | The studio is grey, and the picture is the only colour. | The tool has to suit any style. The green "phosphor" look of v2 is now just one of the 14 looks. |
+| 5 | The studio is grey, and the picture is the only colour. | The tool has to suit any style. The old colours (Phosphor, Graphite and Amber) are a choice under Help. |
 | 6 | No interface framework, and no server. | The page stays small, and pictures never leave the computer. |
 | 7 | Old scene files and links still open. | They are converted when they are read. |
+| 8 | The old version is kept as finished files, not as source. | It stays exactly as it was, and a new release can't break it or wait for it. |
 
 ## What could come next
 

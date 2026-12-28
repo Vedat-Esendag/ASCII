@@ -9,15 +9,84 @@
   color-scheme: dark;
   --desk: #383838;
   --chrome: #1b1b1b;
+  --sunken: #242424;
   --raised: #2d2d2d;
   --hover: #3f3f3f;
+  --track: #4a4a4a;
   --text: #efefef;
+  --soft: #c9c9c9;
   --quiet: #a8a8a8;
   --block: #fff;
+  --block-hover: #d9d9d9;
   --on-block: #000;
-  font: 13px/1.4 'Libre Franklin Variable', system-ui, sans-serif;
+  --mark: #fff;
+  --line: transparent;
+  --letters: 'Libre Franklin Variable', system-ui, sans-serif;
+  --label: 114px;
+  font: 13px/1.4 var(--letters);
   color: var(--text);
   -webkit-text-size-adjust: 100%;
+}
+
+/*
+ * The colours of the studio before version 4, for people who liked it that way.
+ * They change what is around the picture, never the picture or an export.
+ */
+:root[data-colours='phosphor'] {
+  --desk: #020403;
+  --chrome: #050c08;
+  --sunken: #08130d;
+  --raised: #0f2219;
+  --hover: #18382a;
+  --track: #1f4433;
+  --text: #cfe9da;
+  --soft: #a9cbb8;
+  --quiet: #7fa38f;
+  --block: #7cffb2;
+  --block-hover: #b0ffd0;
+  --on-block: #02120a;
+  --mark: #ffb454;
+  --line: rgb(124 255 178 / 22%);
+  --letters: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --label: 124px;
+  font-size: 12px;
+}
+
+:root[data-colours='graphite'] {
+  --desk: #0c0d10;
+  --chrome: #14161b;
+  --sunken: #1a1d24;
+  --raised: #242832;
+  --hover: #323845;
+  --track: #3c4352;
+  --text: #e4e6eb;
+  --soft: #bcc0ca;
+  --quiet: #989eab;
+  --block: #8ab4ff;
+  --block-hover: #b5d0ff;
+  --on-block: #050d1c;
+  --mark: #ffd166;
+  --line: rgb(138 180 255 / 18%);
+}
+
+:root[data-colours='amber'] {
+  --desk: #060300;
+  --chrome: #0f0902;
+  --sunken: #170e04;
+  --raised: #281a08;
+  --hover: #3d290f;
+  --track: #4c3515;
+  --text: #ffd9a0;
+  --soft: #dcb57d;
+  --quiet: #b48d57;
+  --block: #ffb454;
+  --block-hover: #ffd094;
+  --on-block: #1a0e00;
+  --mark: #ffe08a;
+  --line: rgb(255 180 84 / 22%);
+  --letters: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --label: 124px;
+  font-size: 12px;
 }
 
 * {
@@ -83,7 +152,7 @@ button.solid {
 }
 
 button.solid:hover {
-  background: #d9d9d9;
+  background: var(--block-hover);
 }
 
 button:disabled {
@@ -109,7 +178,7 @@ button.plain:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--block);
+  outline: 2px solid var(--mark);
   outline-offset: 2px;
 }
 
@@ -165,7 +234,7 @@ select {
 }
 
 .field.slider {
-  grid-template-columns: 108px minmax(0, 1fr) 46px;
+  grid-template-columns: var(--label) minmax(0, 1fr) 46px;
 }
 
 .field.slider input[type='range'] {
@@ -219,7 +288,7 @@ input[type='range'] {
       transparent var(--to)
     )
     center / 100% 3px no-repeat,
-    linear-gradient(#4a4a4a, #4a4a4a) center / 100% 3px no-repeat;
+    linear-gradient(var(--track), var(--track)) center / 100% 3px no-repeat;
   appearance: none;
   cursor: pointer;
   touch-action: pan-y;
@@ -228,14 +297,14 @@ input[type='range'] {
 input[type='range']::-webkit-slider-thumb {
   width: 9px;
   height: 15px;
-  background: var(--block);
+  background: var(--mark);
   appearance: none;
 }
 
 input[type='range']::-moz-range-thumb {
   width: 9px;
   height: 15px;
-  background: var(--block);
+  background: var(--mark);
   border: 0;
   border-radius: 0;
 }
@@ -245,7 +314,7 @@ input.switch {
   width: 30px;
   height: 19px;
   margin: 0;
-  background: #4a4a4a;
+  background: var(--track);
   appearance: none;
   cursor: pointer;
 }
@@ -259,7 +328,7 @@ input.switch::before {
 }
 
 input.switch:checked {
-  background: var(--block);
+  background: var(--mark);
 }
 
 input.switch:checked::before {

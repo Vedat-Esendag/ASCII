@@ -20,6 +20,12 @@
     <meta name="theme-color" content="#1b1b1b" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // The colours chosen last time, before anything is drawn. src/colours.ts does the rest.
+      try {
+        document.documentElement.dataset.colours = localStorage.getItem('ascii-studio-colours') ?? '';
+      } catch {}
+    </script>
   </head>
   <body>
     <header id="bar">
@@ -112,6 +118,7 @@
       <div id="samples"></div>
       <h3>Moving scenes without a picture</h3>
       <div id="scenes" class="buttons"></div>
+      <button type="button" id="start-help" class="plain">How it works, and colours for the studio</button>
     </dialog>
 
     <dialog id="export" aria-labelledby="export-title">
@@ -138,6 +145,12 @@
         <li><b>Use your own words.</b> Pick the look called Words, then write or paste them under Adjust.</li>
         <li><b>Export</b> a video, a GIF, a picture, a web page or text. It has the same characters as the screen.</li>
       </ol>
+      <h3>Colours of the studio</h3>
+      <div id="colours"></div>
+      <p class="hint">
+        Phosphor, Graphite and Amber come from <a href="./classic/index.html" target="_blank">the old version</a>, which is still
+        here. They change the studio, not your picture.
+      </p>
       <h3>Shortcuts</h3>
       <dl id="shortcuts"></dl>
       <p class="hint">
