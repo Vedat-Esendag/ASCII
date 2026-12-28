@@ -139,7 +139,20 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 11px;
+  background: var(--raised);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+button:hover,
+a.button:hover {
   background: var(--hover);
 }
 
