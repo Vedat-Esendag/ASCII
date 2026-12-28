@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Camera, ASCII Studio</title>
+    <meta name="description" content="Step into a world made of characters, and push, grab, throw and tear it with your bare hands. Nothing leaves your device." />
+    <meta property="og:title" content="ASCII Studio camera" />
+    <meta property="og:description" content="Step into a world made of characters, and break it with your hands." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vedat-esendag.github.io/ASCII/camera.html" />
+    <meta property="og:image" content="https://vedat-esendag.github.io/ASCII/card.jpg" />
+    <meta name="theme-color" content="#1b1b1b" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/camera/camera.css" />
+    <script>
+      // The colours chosen in the studio, before anything is drawn. src/colours.ts does the rest.
+      try {
+        document.documentElement.dataset.colours = localStorage.getItem('ascii-studio-colours') ?? '';
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="art" role="img" aria-label="A picture drawn in characters that move when you touch them"></canvas>
+    </main>
+
+    <header class="tools">
+      <a class="brand" href="./" title="Back to the studio">
+        <svg viewBox="0 0 3 5" aria-hidden="true"><path d="M1 0h1v1H1zM0 1h1v4H0zM2 1h1v4H2zM1 2h1v1H1z" /></svg>
+        <span>ASCII Studio</span>
+      </a>
+    </header>
+
+    <section id="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Step into the picture.</h1>
+      <p>Turn on your camera and you're standing in a world made of characters. You stay whole. The world bends around you, and breaks in your hands.</p>
+      <dl>
+        <dt>Open hand</dt>
+        <dd>pushes the world aside</dd>
+        <dt>Pinch or fist</dt>
+        <dd>grabs a piece of it</dd>
+        <dt>Let go</dt>
+        <dd>and it flies</dd>
+        <dt>Thrust a palm</dt>
+        <dd>sends out a shock wave</dd>
+        <dt>Pull two fists apart</dt>
+        <dd>tears it open to the next world</dd>
+      </dl>
+      <button type="button" id="camera-on" class="solid" data-icon="camera"><span>Turn on the camera</span></button>
+      <p class="small">The camera picture stays on your device.</p>
+    </section>
+
+    <div id="dock" class="tools">
+      <div id="looks" role="radiogroup" aria-label="Look"></div>
+      <div id="controls">
+        <label>World <select id="place"></select></label>
+        <button type="button" id="next" title="Break this world and go to the next (N)">Next world</button>
+        <label>Feel <select id="feel"></select></label>
+        <label>Detail <select id="detail"></select></label>
+        <label>Shape <select id="shape"></select></label>
+        <span class="gap"></span>
+        <button type="button" id="camera-off" hidden>Turn off the camera</button>
+        <button type="button" id="photo" title="Save a photo (P)">Photo</button>
+        <button type="button" id="record" title="Record a video (R)" aria-pressed="false"><span class="dot" aria-hidden="true"></span><span id="record-text">Record</span></button>
+        <button type="button" id="full" class="square" title="Full screen (F)" aria-label="Full screen" data-icon="fit"></button>
+      </div>
+    </div>
+
+    <p id="notice" role="status" hidden></p>
+    <script type="module" src="./src/camera/main.ts"></script>
+  </body>
+</html>

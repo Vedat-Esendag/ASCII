@@ -1,7 +1,7 @@
 import type { CharGrid, RGB } from '../grid/CharGrid';
 import type { GlyphAtlas } from './GlyphAtlas';
 import { Program, RenderTarget, createTexture } from './gl';
-import { BLUR_FS, COMPOSITE_FS, DOWNSAMPLE_FS, FULLSCREEN_VS, GLYPH_FS } from './shaders';
+import { BLUR_FS, COMPOSITE_FS, DOWNSAMPLE_FS, FULLSCREEN_VS, GLYPH_FS, LOOSE_FS, LOOSE_VS } from './shaders';
 
 export interface RenderSettings {
   /** Background color behind every cell. */
@@ -27,11 +27,23 @@ export const DEFAULT_RENDER_SETTINGS: RenderSettings = {
   scanlines: 0,
 };
 
+/** What {@link LOOSE_VS} draws: fills, free characters, or the ones that are held. */
+const FILLS = 0;
+const LETTERS = 1;
+const HELD = 2;
+
 /** Glow is blurred at three sizes, then added back. */
 const GLOW_LEVELS = 3;
 
 /** Cell height the glow was tuned at. Other sizes scale it, so an export glows like the preview. */
 const GLOW_CELL = 20;
+
+/** A grid on the graphics card: characters, colours and fills. */
+interface GridTextures {
+  cols: number;
+  rows: number;
+  textures: WebGLTexture[];
+}
 
 interface GlowLevel {
   a: RenderTarget;
@@ -57,15 +69,17 @@ export class Renderer {
   private readonly downProgram: Program;
   private readonly blurProgram: Program;
   private readonly compositeProgram: Program;
+  /** Made when characters first leave their cells. */
+  private looseProgram: Program | null = null;
   private readonly vao: WebGLVertexArrayObject;
 
   private atlasTexture: WebGLTexture | null = null;
   private atlasVersion = -1;
   private atlasRef: GlyphAtlas | null = null;
-  private cellTexture: WebGLTexture | null = null;
-  private colorTexture: WebGLTexture | null = null;
-  private fillTexture: WebGLTexture | null = null;
-  private dataSize = { cols: -1, rows: -1 };
+  private readonly back: GridTextures = { cols: -1, rows: -1, textures: [] };
+  private readonly front: GridTextures = { cols: -1, rows: -1, textures: [] };
+  private poseTexture: WebGLTexture | null = null;
+  private poseSize = { cols: -1, rows: -1 };
 
   private scene: RenderTarget | null = null;
   private glowLevels: GlowLevel[] = [];
@@ -151,38 +165,50 @@ export class Renderer {
     };
   }
 
-  /** Draws one frame. `level` is the loudness of a soundtrack, 0..1: the glow swells with it. */
-  render(grid: CharGrid, atlas: GlyphAtlas, level = 0): void {
+  /**
+   * Draws one frame. `level` is the loudness of a soundtrack, 0..1: the glow
+   * swells with it. With `pose`, characters are drawn away from their cells:
+   * four numbers per cell, as in {@link Loose.pose}. `front` is a second grid
+   * of the same size and charset that stays in place. Loose characters pass
+   * behind it, except the ones that are held.
+   */
+  render(grid: CharGrid, atlas: GlyphAtlas, level = 0, pose?: Float32Array, front?: CharGrid): void {
+    if (front && (front.charset !== grid.charset || front.cols !== grid.cols || front.rows !== grid.rows)) {
+      throw new Error('The grid in front must have the same size and charset as the one behind it');
+    }
     if (!this.scene) throw new Error('Call resize() before render()');
     const gl = this.gl;
     const s = this.settings;
 
     atlas.update(grid.charset);
     this.uploadAtlas(atlas);
-    this.uploadGrid(grid);
+    this.uploadGrid(grid, this.back);
+    if (front) this.uploadGrid(front, this.front);
     gl.bindVertexArray(this.vao);
 
     // 1. Glyphs
     this.scene.bind();
-    const offset = this.gridOffset(grid, atlas);
-    this.glyphProgram
-      .use()
-      .int('uAtlas', 0)
-      .int('uCells', 1)
-      .int('uColors', 2)
-      .int('uFills', 3)
-      .vec2('uResolution', this.width, this.height)
-      .vec2('uOffset', offset.x, offset.y)
-      .vec2('uCellSize', atlas.cellWidth, atlas.cellHeight)
-      .vec2('uAtlasSize', atlas.width, atlas.height)
-      .float('uFog', s.fog);
-    gl.uniform2i(this.glyphProgram.loc('uGridSize'), grid.cols, grid.rows);
-    gl.uniform1i(this.glyphProgram.loc('uAtlasColumns'), atlas.columns);
-    this.bindTexture(0, this.atlasTexture);
-    this.bindTexture(1, this.cellTexture);
-    this.bindTexture(2, this.colorTexture);
-    this.bindTexture(3, this.fillTexture);
-    this.draw();
+    if (pose) {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      this.uploadPose(grid, pose);
+      const loose = (this.looseProgram ??= new Program(gl, LOOSE_VS, LOOSE_FS));
+      this.useGrid(loose, atlas, grid, this.back, gl.LINEAR);
+      this.drawLoose(loose, grid, FILLS);
+      this.drawLoose(loose, grid, LETTERS);
+      if (front) {
+        this.useGrid(this.glyphProgram, atlas, front, this.front, gl.NEAREST);
+        this.draw();
+        this.useGrid(loose, atlas, grid, this.back, gl.LINEAR);
+      }
+      this.drawLoose(loose, grid, HELD);
+      gl.disable(gl.BLEND);
+    } else {
+      this.useGrid(this.glyphProgram, atlas, grid, this.back, gl.NEAREST);
+      this.draw();
+    }
 
     // 2. Glow
     const glowOn = s.glow > 0;
@@ -231,13 +257,53 @@ export class Renderer {
     gl.bindVertexArray(null);
   }
 
+  /** Gets a program ready to draw a grid. Characters in their cells line up with the pixels. Turned ones need smoothing. */
+  private useGrid(program: Program, atlas: GlyphAtlas, grid: CharGrid, from: GridTextures, filter: number): void {
+    const gl = this.gl;
+    const offset = this.gridOffset(grid, atlas);
+    program
+      .use()
+      .int('uAtlas', 0)
+      .int('uCells', 1)
+      .int('uColors', 2)
+      .int('uFills', 3)
+      .vec2('uResolution', this.width, this.height)
+      .vec2('uOffset', offset.x, offset.y)
+      .vec2('uCellSize', atlas.cellWidth, atlas.cellHeight)
+      .vec2('uAtlasSize', atlas.width, atlas.height)
+      .float('uFog', this.settings.fog);
+    gl.uniform2i(program.loc('uGridSize'), grid.cols, grid.rows);
+    gl.uniform1i(program.loc('uAtlasColumns'), atlas.columns);
+    from.textures.forEach((texture, i) => this.bindTexture(1 + i, texture));
+    this.bindTexture(0, this.atlasTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  }
+
+  private uploadPose({ cols, rows }: CharGrid, pose: Float32Array): void {
+    const gl = this.gl;
+    if (pose.length !== cols * rows * 4) throw new RangeError('The pose must have four numbers per cell');
+    gl.activeTexture(gl.TEXTURE4);
+    if (!this.poseTexture) this.poseTexture = createTexture(gl, 1, 1, gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D, this.poseTexture);
+    if (cols !== this.poseSize.cols || rows !== this.poseSize.rows) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cols, rows, 0, gl.RGBA, gl.FLOAT, pose);
+      this.poseSize = { cols, rows };
+    } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.FLOAT, pose);
+  }
+
+  private drawLoose(program: Program, { cols, rows }: CharGrid, part: number): void {
+    program.int('uPose', 4).int('uPart', part);
+    this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, cols * rows);
+  }
+
   /** Frees every GPU resource, and the context itself. Browsers only allow about 16 at once. */
   dispose(): void {
     const gl = this.gl;
     this.scene?.dispose();
     this.dropGlow();
-    [this.atlasTexture, this.cellTexture, this.colorTexture, this.fillTexture].forEach((t) => t && gl.deleteTexture(t));
-    [this.glyphProgram, this.downProgram, this.blurProgram, this.compositeProgram].forEach((p) => p.dispose());
+    [this.atlasTexture, this.poseTexture, ...this.back.textures, ...this.front.textures].forEach((t) => t && gl.deleteTexture(t));
+    [this.glyphProgram, this.downProgram, this.blurProgram, this.compositeProgram, this.looseProgram].forEach((p) => p?.dispose());
     gl.deleteVertexArray(this.vao);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
@@ -261,25 +327,21 @@ export class Renderer {
     this.atlasVersion = atlas.version;
   }
 
-  private uploadGrid(grid: CharGrid): void {
+  private uploadGrid(grid: CharGrid, to: GridTextures): void {
     const gl = this.gl;
     const { cols, rows } = grid;
     if (cols === 0 || rows === 0) return;
-    if (cols !== this.dataSize.cols || rows !== this.dataSize.rows) {
-      if (this.cellTexture) gl.deleteTexture(this.cellTexture);
-      if (this.colorTexture) gl.deleteTexture(this.colorTexture);
-      if (this.fillTexture) gl.deleteTexture(this.fillTexture);
-      this.cellTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.cells);
-      this.colorTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.colors);
-      this.fillTexture = createTexture(gl, cols, rows, gl.NEAREST, grid.fills);
-      this.dataSize = { cols, rows };
+    const parts = [grid.cells, grid.colors, grid.fills];
+    if (cols !== to.cols || rows !== to.rows) {
+      to.textures.forEach((t) => gl.deleteTexture(t));
+      to.textures = parts.map((data) => createTexture(gl, cols, rows, gl.NEAREST, data));
+      to.cols = cols;
+      to.rows = rows;
       return;
     }
-    gl.bindTexture(gl.TEXTURE_2D, this.cellTexture);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.cells);
-    gl.bindTexture(gl.TEXTURE_2D, this.colorTexture);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.colors);
-    gl.bindTexture(gl.TEXTURE_2D, this.fillTexture);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, grid.fills);
+    parts.forEach((data, i) => {
+      gl.bindTexture(gl.TEXTURE_2D, to.textures[i]!);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    });
   }
 }

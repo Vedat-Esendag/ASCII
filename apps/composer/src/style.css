@@ -283,12 +283,12 @@ body {
   margin: 18px 0 14px;
 }
 
-#welcome button {
+#welcome :is(button, .button) {
   min-height: 36px;
   background: color-mix(in srgb, var(--block) 89%, var(--on-block));
 }
 
-#welcome button:hover {
+#welcome :is(button, .button):hover {
   background: color-mix(in srgb, var(--block) 81%, var(--on-block));
 }
 

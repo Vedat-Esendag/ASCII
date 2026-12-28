@@ -55,6 +55,84 @@ void main() {
   outColor = vec4(fill.rgb * under + color * coverage, under + coverage);
 }`;
 
+/**
+ * Places one quad per cell, for characters that have left their cells. Drawn
+ * in parts: first every fill, which stays home and fades as its character
+ * leaves, then the characters, and last the ones that are held.
+ */
+export const LOOSE_VS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+
+uniform sampler2D uCells;
+uniform sampler2D uColors;
+uniform sampler2D uFills;
+uniform sampler2D uPose;    // shift across, shift down (in cell widths), turn, heat (2 more when held)
+uniform vec2 uResolution;
+uniform vec2 uOffset;
+uniform vec2 uCellSize;
+uniform ivec2 uGridSize;
+uniform int uAtlasColumns;
+uniform int uPart;          // 0 = fills, 1 = free characters, 2 = held ones
+uniform float uFog;
+
+out vec2 vCorner;
+flat out vec2 vSlot;
+flat out vec4 vColor;
+
+void main() {
+  ivec2 cell = ivec2(gl_InstanceID % uGridSize.x, gl_InstanceID / uGridSize.x);
+  vec4 data = texelFetch(uCells, cell, 0);
+  vec4 pose = texelFetch(uPose, cell, 0);
+  int glyph = int(data.r * 255.0 + 0.5) + int(data.g * 255.0 + 0.5) * 256;
+
+  vec2 corner = vec2(float(gl_VertexID % 2), float(gl_VertexID / 2));
+  vCorner = corner;
+  vSlot = vec2(float(glyph % uAtlasColumns), float(glyph / uAtlasColumns));
+  vec2 px = uOffset + (vec2(cell) + corner) * uCellSize;
+
+  if (uPart > 0) {
+    bool held = pose.w > 1.5;
+    float heat = held ? pose.w - 2.0 : pose.w;
+    if (glyph == 0 || held != (uPart == 2)) {
+      gl_Position = vec4(2.0, 2.0, 0.0, 1.0); // nothing to see
+      return;
+    }
+    // Moving characters light up and grow a little.
+    vec2 arm = (corner - 0.5) * uCellSize * (1.0 + 0.35 * heat);
+    float c = cos(pose.z);
+    float s = sin(pose.z);
+    px = uOffset + (vec2(cell) + 0.5) * uCellSize + pose.xy * uCellSize.x + vec2(arm.x * c - arm.y * s, arm.x * s + arm.y * c);
+    vColor = vec4(texelFetch(uColors, cell, 0).rgb * data.b * (1.0 - uFog * data.a) * (1.0 + 0.7 * heat), 1.0);
+  } else {
+    vec4 fill = texelFetch(uFills, cell, 0);
+    float here = 1.0 - smoothstep(0.2, 1.4, length(pose.xy));
+    vColor = vec4(fill.rgb, 1.0) * fill.a * here;
+  }
+  gl_Position = vec4(px.x / uResolution.x * 2.0 - 1.0, 1.0 - px.y / uResolution.y * 2.0, 0.0, 1.0);
+}`;
+
+export const LOOSE_FS = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uAtlas;
+uniform vec2 uCellSize;
+uniform vec2 uAtlasSize;
+uniform int uPart;
+in vec2 vCorner;
+flat in vec2 vSlot;
+flat in vec4 vColor;
+out vec4 outColor;
+void main() {
+  if (uPart == 0) {
+    outColor = vColor;
+    return;
+  }
+  // Half a pixel in, so a turned character never picks up its neighbour in the atlas.
+  vec2 at = clamp(vCorner * uCellSize, vec2(0.5), uCellSize - 0.5);
+  outColor = vColor * texture(uAtlas, (vSlot * uCellSize + at) / uAtlasSize).a;
+}`;
+
 /** Halves the image with a 4-tap box filter (13-tap would be smoother; this is plenty for text). */
 export const DOWNSAMPLE_FS = /* glsl */ `#version 300 es
 precision highp float;
