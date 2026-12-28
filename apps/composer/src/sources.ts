@@ -169,6 +169,15 @@ export class FrameSource {
   }
 }
 
+/**
+ * Puts the videos of a piece where they are at a moment of a clip. The one
+ * that sets the pace starts again every `length` seconds, as it does on the
+ * artboard. Others go on by themselves.
+ */
+export async function seekAll<T extends Pick<FrameSource, 'seek'>>(sources: readonly T[], main: T | null, length: number, time: number): Promise<void> {
+  await Promise.all(sources.map((s) => s.seek(s === main ? time % length : time)));
+}
+
 function player(): HTMLVideoElement {
   const video = document.createElement('video');
   video.muted = true;

@@ -57,22 +57,28 @@ export function loudness(channels: Float32Array[], rate = SOUND_RATE): Float32Ar
   return out;
 }
 
+/** Loudness, `time` seconds after the piece started. A song that is over starts again. A video's own sound waits for the video. */
 export function levelAt(sound: Sound, time: number): number {
-  const at = Math.max(0, time) * LEVELS;
+  const at = Math.max(0, sound.fromVideo ? time : time % sound.duration) * LEVELS;
   const i = Math.floor(at);
   const a = sound.levels[i] ?? 0;
   const b = sound.levels[i + 1] ?? 0;
   return a + (b - a) * (at - i);
 }
 
-/** The samples for a clip that starts at `from` seconds. Past the end there's silence. */
-export function cutSound(sound: Sound, from: number, duration: number): Soundtrack {
-  const start = Math.floor(from * SOUND_RATE);
+/**
+ * The samples for a clip. The sound starts again with the picture, every
+ * `length` seconds. In between, a short song repeats, as in {@link levelAt}.
+ */
+export function cutSound(sound: Sound, duration: number, length: number): Soundtrack {
   const count = Math.floor(duration * SOUND_RATE);
   return {
     channels: sound.channels.map((samples) => {
       const out = new Float32Array(count);
-      out.set(samples.subarray(start, start + count));
+      for (let loop = 0, start = 0; start < count; start = Math.round(++loop * length * SOUND_RATE)) {
+        const end = Math.min(count, Math.round((loop + 1) * length * SOUND_RATE));
+        for (let at = start; at < end; at += sound.fromVideo ? Infinity : samples.length) out.set(samples.subarray(0, end - at), at);
+      }
       return out;
     }),
   };

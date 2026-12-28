@@ -24,4 +24,4 @@ export { exportMp4, bitrateFor, codecFor, even, SOUND_RATE, type Mp4Options, typ
 export { exportGif, type GifOptions } from './export/gif';
 export { exportHtml, packGrid, pageFor, type PageData, type PageOptions } from './export/html';
 export { gridToAnsi, gridToText, inkAt } from './export/text';
-export { frameCount, tickFor, type ClipOptions } from './export/timing';
+export { frameCount, framesOf, tickFor, type ClipOptions } from './export/timing';

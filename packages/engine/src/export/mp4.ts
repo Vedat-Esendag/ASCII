@@ -1,6 +1,6 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { OfflineRenderer, type PictureOptions } from './offline';
-import { frameCount, tickFor, type ClipOptions } from './timing';
+import { frameCount, framesOf, tickFor, type ClipOptions } from './timing';
 
 /** A soundtrack as raw samples: one array per channel, 48 kHz. */
 export interface Soundtrack {
@@ -13,11 +13,6 @@ export type Mp4Options = PictureOptions &
     bitrate?: number;
     /** Sound to add. It's cut to the length of the clip. */
     sound?: Soundtrack;
-    /**
-     * Records in real time, for sources that can't be rewound, such as a
-     * webcam. Each frame carries the moment it was really drawn.
-     */
-    realtime?: boolean;
   };
 
 export const SOUND_RATE = 48_000;
@@ -111,31 +106,20 @@ export async function exportMp4(options: Mp4Options): Promise<Blob> {
   try {
     if (sound && audio) await encodeSound(sound, duration, audio.config, (c, m) => muxer.addAudioChunk(c, m), error);
 
-    const started = performance.now();
     let last = -1;
-    for (let i = 0; i < total; i++) {
-      options.signal?.throwIfAborted();
+    for await (const { index, time } of framesOf(duration, fps, options)) {
       if (failure) throw failure;
-      let time = i / fps;
-      if (options.realtime) {
-        // Wait for this frame's moment. When drawing is slow, skip ahead instead of falling behind.
-        const now = (performance.now() - started) / 1000;
-        if (now < time) await new Promise((r) => setTimeout(r, (time - now) * 1000));
-        time = Math.max(time, (performance.now() - started) / 1000);
-        if (time >= duration) break;
-        i = Math.max(i, Math.floor(time * fps));
-      }
       await options.beforeFrame?.(time);
-      const tick = { ...tickFor(0, fps, options.loop), time: options.loop ? time % options.loop : time, frame: i };
+      const tick = tickFor(index, fps, options.loop, time);
       const canvas = renderer.render(options.draw, { ...tick, level: options.level?.(time) });
       const timestamp = Math.max(last + 1, Math.round(time * 1e6));
       const frame = new VideoFrame(canvas, { timestamp, duration: Math.round(1e6 / fps) });
-      video.encode(frame, { keyFrame: i % (fps * 2) === 0 || last < 0 });
+      video.encode(frame, { keyFrame: index % (fps * 2) === 0 || last < 0 });
       frame.close();
       last = timestamp;
       // Don't let the encoder fall far behind the renderer.
       while (video.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 1));
-      options.onProgress?.(i + 1, total);
+      options.onProgress?.(index + 1, total);
     }
     await video.flush();
     if (failure) throw failure;
